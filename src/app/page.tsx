@@ -1,13 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, BadgeCheck, CalendarDays, Check, ChevronDown, MapPin, Search, ShieldCheck, SlidersHorizontal, Sparkles, Star, UserRound, UsersRound } from "lucide-react";
-
-const trainers = [
-  { name: "Mariana Alves", city: "São Paulo", neighborhood: "Tatuapé", specialty: "Emagrecimento e funcional", format: "Presencial e online", price: "A partir de R$ 85", rating: "4,9", reviews: 38, initials: "MA", tone: "coral" },
-  { name: "Rafael Mendes", city: "São Paulo", neighborhood: "Pinheiros", specialty: "Hipertrofia e musculação", format: "Academia e condomínio", price: "A partir de R$ 110", rating: "4,8", reviews: 26, initials: "RM", tone: "blue" },
-  { name: "Camila Rocha", city: "São Paulo", neighborhood: "Vila Mariana", specialty: "Corrida e condicionamento", format: "Parque e online", price: "A partir de R$ 75", rating: "5,0", reviews: 19, initials: "CR", tone: "green" },
-];
+import { ArrowRight, BadgeCheck, CalendarDays, ChevronDown, MapPin, Search, ShieldCheck, SlidersHorizontal, Sparkles, Star, UsersRound } from "lucide-react";
+import { trainers } from "@/data/trainers";
 
 const cities = ["São Paulo", "Rio de Janeiro", "Belo Horizonte", "Curitiba", "Brasília", "Campinas"];
 
@@ -83,4 +78,4 @@ export default function HomePage() {
 
 function TargetIcon() { return <span className="target-icon"><span /></span>; }
 function Step({ number, icon, title, text }: { number: string; icon: React.ReactNode; title: string; text: string }) { return <article className="step"><span className="step-number">{number}</span><div className="step-icon">{icon}</div><h3>{title}</h3><p>{text}</p></article>; }
-function TrainerCard({ trainer }: { trainer: (typeof trainers)[number] }) { return <article className="trainer-card"><div className={`trainer-avatar ${trainer.tone}`}>{trainer.initials}</div><div className="trainer-info"><div className="trainer-name-row"><h3>{trainer.name}</h3><BadgeCheck className="verified" size={17} /></div><p className="trainer-location"><MapPin size={14} /> {trainer.neighborhood}, {trainer.city}</p><p className="trainer-specialty">{trainer.specialty}</p><div className="trainer-meta"><span><Star size={14} fill="currentColor" /> {trainer.rating} <em>({trainer.reviews})</em></span><span>{trainer.format}</span></div><div className="trainer-bottom"><strong>{trainer.price}</strong><button aria-label={`Ver perfil de ${trainer.name}`}>Ver perfil <ArrowRight size={15} /></button></div></div></article>; }
+function TrainerCard({ trainer }: { trainer: (typeof trainers)[number] }) { return <article className="trainer-card"><div className={`trainer-avatar ${trainer.tone}`}>{trainer.initials}</div><div className="trainer-info"><div className="trainer-name-row"><h3>{trainer.name}</h3><BadgeCheck className="verified" size={17} /></div><p className="trainer-location"><MapPin size={14} /> {trainer.neighborhood}, {trainer.city}</p><p className="trainer-specialty">{trainer.specialty}</p><div className="trainer-meta"><span><Star size={14} fill="currentColor" /> {trainer.rating} <em>({trainer.reviews})</em></span><span>{trainer.format}</span></div><div className="trainer-bottom"><strong>{trainer.price}</strong><a href={`/profissional/${trainer.slug}`} aria-label={`Ver perfil de ${trainer.name}`}>Ver perfil <ArrowRight size={15} /></a></div></div></article>; }

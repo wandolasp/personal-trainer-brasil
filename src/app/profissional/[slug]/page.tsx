@@ -1,0 +1,53 @@
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { ArrowLeft, BadgeCheck, CalendarDays, Check, MapPin, MessageCircle, ShieldCheck, Star } from "lucide-react";
+import { getTrainer, trainers } from "@/data/trainers";
+
+type Props = { params: Promise<{ slug: string }> };
+
+export function generateStaticParams() {
+  return trainers.map((trainer) => ({ slug: trainer.slug }));
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const trainer = getTrainer(slug);
+  if (!trainer) return { title: "Perfil não encontrado | Personal Trainer Brasil" };
+  return {
+    title: `${trainer.name} | Personal trainer em ${trainer.neighborhood}, ${trainer.city}`,
+    description: `${trainer.name} é personal trainer em ${trainer.neighborhood}, ${trainer.city}. Veja especialidade, formato de atendimento, disponibilidade e avaliações.`,
+  };
+}
+
+export default async function TrainerProfile({ params }: Props) {
+  const { slug } = await params;
+  const trainer = getTrainer(slug);
+  if (!trainer) notFound();
+
+  const profileJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    name: `${trainer.name}, personal trainer em ${trainer.city}`,
+    mainEntity: {
+      "@type": "Person",
+      name: trainer.name,
+      jobTitle: "Personal trainer",
+      description: trainer.bio,
+      knowsAbout: trainer.goals,
+      address: { "@type": "PostalAddress", addressLocality: trainer.city, addressRegion: trainer.state },
+    },
+  };
+
+  return <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(profileJsonLd) }} />
+    <main className="profile-page">
+      <header className="profile-header"><a href="/" className="brand"><span className="brand-mark">PT</span><span>personal<span>trainer</span><b>.br</b></span></a><a href="/" className="back-link"><ArrowLeft size={16} /> Voltar para a busca</a></header>
+      <section className="profile-hero">
+        <div className={`profile-avatar ${trainer.tone}`}>{trainer.initials}</div>
+        <div className="profile-heading"><p className="eyebrow">Perfil do profissional</p><h1>{trainer.name} <BadgeCheck size={24} className="verified" /></h1><p className="profile-location"><MapPin size={16} /> {trainer.neighborhood}, {trainer.city} · {trainer.format}</p><div className="profile-rating"><Star size={16} fill="currentColor" /> {trainer.rating} <span>({trainer.reviews} avaliações)</span></div></div>
+        <a className="contact-button" href={`mailto:contato@personaltrainerbrasil.local?subject=Contato com ${trainer.name}`}><MessageCircle size={17} /> Entrar em contato</a>
+      </section>
+      <div className="profile-layout"><div className="profile-main"><section className="profile-section"><h2>Sobre o trabalho</h2><p>{trainer.bio}</p></section><section className="profile-section"><h2>Especialidades</h2><div className="tag-list">{trainer.goals.map((goal) => <span key={goal}><Check size={14} /> {goal}</span>)}</div></section><section className="profile-section"><h2>Avaliações</h2><div className="review-summary"><strong>{trainer.rating}</strong><div><div className="stars">★★★★★</div><small>Baseado em {trainer.reviews} avaliações</small></div></div><p className="review-note">As avaliações verificadas serão adicionadas após o lançamento do sistema de contratação.</p></section></div><aside className="profile-aside"><div className="aside-card"><div className="verification-title"><ShieldCheck size={19} /><strong>Informações do perfil</strong></div><div className="verification-row"><span>Registro profissional</span><b className={trainer.cref === "Verificado" ? "status-ok" : "status-pending"}>{trainer.cref}</b></div><div className="verification-row"><span>Atendimento</span><b>{trainer.format}</b></div><div className="verification-row"><span>Disponibilidade</span><b>{trainer.availability}</b></div><div className="verification-row"><span>Investimento</span><b>{trainer.price}</b></div></div><div className="aside-card aside-tip"><CalendarDays size={18} /><p>Combine objetivo, local e horários antes de começar. O primeiro contato é sem compromisso.</p></div></aside></div>
+    </main>
+  </>;
+}
