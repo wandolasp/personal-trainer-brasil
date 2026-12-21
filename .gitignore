@@ -6,3 +6,5 @@ out
 *.log
 data/*.sqlite
 !data/.gitkeep
+*.tsbuildinfo
+.DS_Store
