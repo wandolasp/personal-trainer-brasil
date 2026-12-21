@@ -11,6 +11,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "pt_BR",
   },
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
