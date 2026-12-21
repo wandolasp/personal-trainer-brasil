@@ -24,3 +24,23 @@ test("leitura pública dos cadastros exige sessão", async () => {
   const response = await fetch(`${baseUrl}/api/cadastros`);
   assert.equal(response.status, 401);
 });
+
+test("página de especialidade responde com conteúdo", async () => {
+  const response = await fetch(`${baseUrl}/especialidades/emagrecimento`);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Personal trainer para emagrecimento/);
+});
+
+test("página de bairro responde com conteúdo", async () => {
+  const response = await fetch(`${baseUrl}/personal-trainer/sao-paulo-sp/tatuape`);
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /Personal trainer em Tatuapé/);
+});
+
+test("sitemap lista cidades e perfis", async () => {
+  const response = await fetch(`${baseUrl}/sitemap.xml`);
+  assert.equal(response.status, 200);
+  const xml = await response.text();
+  assert.match(xml, /personal-trainer\/sao-paulo-sp/);
+  assert.match(xml, /profissional\/mariana-alves/);
+});

@@ -1,14 +1,21 @@
 import type { MetadataRoute } from "next";
 import { trainers } from "@/data/trainers";
+import { cities, specialties } from "@/data/places";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const cityUrls = cities.flatMap((city) => [
+    { url: `${base}/personal-trainer/${city.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.8 },
+    ...city.neighborhoods.map((neighborhood) => ({ url: `${base}/personal-trainer/${city.slug}/${neighborhood.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.6 })),
+  ]);
   return [
     { url: `${base}/`, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },
-    { url: `${base}/personal-trainer/sao-paulo-sp/`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.8 },
+    { url: `${base}/personal-trainer/`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/cadastro/`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/privacidade/`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/termos/`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
+    ...cityUrls,
+    ...specialties.map((specialty) => ({ url: `${base}/especialidades/${specialty.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.7 })),
     ...trainers.map((trainer) => ({ url: `${base}/profissional/${trainer.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.7 })),
   ];
 }
