@@ -4,6 +4,7 @@ import path from "node:path";
 import fs from "node:fs";
 
 import { isAdmin } from "@/lib/admin";
+import { getClientKey, isRateLimited } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -43,8 +44,11 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (isRateLimited(`cadastro:${getClientKey(request)}`)) return NextResponse.json({ error: "Muitas tentativas. Aguarde alguns minutos e tente novamente." }, { status: 429 });
   try {
     const body = await request.json();
+    if (JSON.stringify(body).length > 20_000) return NextResponse.json({ error: "O cadastro excede o tamanho permitido." }, { status: 413 });
+    if (body.website) return NextResponse.json({ id: "accepted", status: "pending_review" }, { status: 201 });
     const name = clean(body.name);
     const email = clean(body.email).toLowerCase();
     const phone = clean(body.phone);
