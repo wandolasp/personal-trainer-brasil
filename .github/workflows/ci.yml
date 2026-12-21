@@ -26,3 +26,7 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build
+      - name: Start application
+        run: npm start > /tmp/personal-trainer-brasil.log 2>&1 &
+      - name: API smoke tests
+        run: npm run test:api
