@@ -3,6 +3,8 @@ import Database from "better-sqlite3";
 import path from "node:path";
 import fs from "node:fs";
 
+import { isAdmin } from "@/lib/admin";
+
 export const runtime = "nodejs";
 
 const databaseDirectory = path.join(process.cwd(), "data");
@@ -33,6 +35,7 @@ function clean(value: unknown) {
 }
 
 export async function GET() {
+  if (!(await isAdmin())) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   const database = getDatabase();
   const leads = database.prepare("SELECT id, name, email, phone, city, neighborhood, specialty, cref, status, created_at FROM professional_leads ORDER BY id DESC").all();
   database.close();

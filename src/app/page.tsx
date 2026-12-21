@@ -71,7 +71,7 @@ export default function HomePage() {
 
       <section className="safety section" id="seguranca"><div className="safety-icon"><ShieldCheck size={27} /></div><div><p className="eyebrow">Escolha com confiança</p><h2>Informação clara antes do primeiro contato.</h2><p>Estamos construindo um diretório que valoriza perfis completos, dados atualizados e profissionais identificados. Os selos de verificação mostram o que já foi conferido.</p></div><a className="text-link" href="#criterios">Conheça nossos critérios <ArrowRight size={17} /></a></section>
 
-      <footer><div className="brand footer-brand"><span className="brand-mark">PT</span><span>personal<span>trainer</span><b>.br</b></span></div><p>Encontre o profissional certo para o seu próximo treino.</p><div className="footer-links"><a href="#como-funciona">Como funciona</a><a href="#seguranca">Segurança</a><a href="#privacidade">Privacidade</a><a href="#termos">Termos</a></div><small>© 2026 Personal Trainer Brasil. Diretório independente.</small></footer>
+      <footer><div className="brand footer-brand"><span className="brand-mark">PT</span><span>personal<span>trainer</span><b>.br</b></span></div><p>Encontre o profissional certo para o seu próximo treino.</p><div className="footer-links"><a href="#como-funciona">Como funciona</a><a href="#seguranca">Segurança</a><a href="/privacidade">Privacidade</a><a href="/termos">Termos</a></div><small>© 2026 Personal Trainer Brasil. Diretório independente.</small></footer>
     </main>
   );
 }
