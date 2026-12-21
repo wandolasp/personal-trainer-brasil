@@ -1,0 +1,28 @@
+name: Bug report
+
+description: Relate a problem in the Personal Trainer Brasil project.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o comportamento observado e o comportamento esperado.
+    validations:
+      required: true
+  - type: input
+    id: route
+    attributes:
+      label: Rota afetada
+      placeholder: "/cadastro"
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Como reproduzir
+      description: Liste os passos necessários para reproduzir o problema.
+  - type: input
+    id: environment
+    attributes:
+      label: Ambiente
+      placeholder: "Windows, Chrome, npm run dev"
