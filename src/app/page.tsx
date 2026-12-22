@@ -12,12 +12,21 @@ export default function HomePage() {
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [formatFilter, setFormatFilter] = useState("Todos os formatos");
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
 
   const visibleTrainers = useMemo(() => {
-    const term = `${query} ${location} ${goal}`.toLowerCase();
-    if (!searched || !term.trim()) return trainers;
-    return trainers.filter((trainer) => `${trainer.name} ${trainer.city} ${trainer.neighborhood} ${trainer.specialty} ${trainer.format}`.toLowerCase().includes(term.trim().split(" ")[0]));
-  }, [goal, location, query, searched]);
+    if (!searched) return trainers;
+    const terms = `${query} ${location} ${goal}`.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return trainers;
+    return trainers.filter((trainer) => {
+      const searchable = `${trainer.name} ${trainer.city} ${trainer.neighborhood} ${trainer.specialty} ${trainer.format} ${trainer.goals.join(" ")}`.toLowerCase();
+      const matchesTerms = terms.every((term) => searchable.includes(term));
+      const matchesFormat = formatFilter === "Todos os formatos" || (formatFilter === "Presencial" ? trainer.format.toLowerCase().includes("presencial") || !trainer.format.toLowerCase().includes("online") : trainer.format.toLowerCase().includes("online"));
+      const matchesVerified = !verifiedOnly || trainer.cref === "Verificado";
+      return matchesTerms && matchesFormat && matchesVerified;
+    });
+  }, [formatFilter, goal, location, query, searched, verifiedOnly]);
 
   const handleSearch = (event: React.FormEvent) => {
     event.preventDefault();
@@ -31,7 +40,7 @@ export default function HomePage() {
       <header className="site-header">
         <a href="/" className="brand" aria-label="Personal Trainer Brasil, início"><span className="brand-mark">PT</span><span>personal<span>trainer</span><b>.br</b></span></a>
         <nav aria-label="Navegação principal"><a href="#como-funciona">Como funciona</a><a href="#para-profissionais">Para profissionais</a><a href="#seguranca">Segurança</a></nav>
-        <a className="header-cta" href="#para-profissionais">Cadastre seu perfil <ArrowRight size={16} /></a>
+        <a href="/cadastro" className="header-cta">Cadastre seu perfil <ArrowRight size={16} /></a>
       </header>
 
       <section className="hero">
@@ -58,8 +67,8 @@ export default function HomePage() {
 
       <section className="results section" id="resultados">
         <div className="section-heading"><div><p className="eyebrow">Para começar</p><h2>{searched && visibleTrainers.length === 0 ? "Ainda estamos chegando aí." : "Profissionais perto de você"}</h2></div><button className="filter-button" onClick={() => setShowAll(!showAll)}><SlidersHorizontal size={17} /> {showAll ? "Ocultar filtros" : "Mais filtros"}</button></div>
-        {showAll && <div className="filter-row"><button className="active-filter">Todos os formatos</button><button>Presencial</button><button>Online</button><button>Com CREF verificado</button></div>}
-        {searched && visibleTrainers.length === 0 ? <div className="empty-state"><MapPin size={24} /><h3>Vamos ampliar a busca?</h3><p>Não encontramos um perfil com esses termos nos dados de demonstração. Tente outra cidade ou objetivo.</p><button onClick={() => { setLocation(""); setGoal(""); setQuery(""); setSearched(false); }}>Ver todos os profissionais</button></div> : <div className="trainer-grid">{visibleTrainers.map((trainer) => <TrainerCard key={trainer.name} trainer={trainer} />)}</div>}
+        {showAll && <div className="filter-row"><button className={formatFilter === "Todos os formatos" ? "active-filter" : ""} onClick={() => setFormatFilter("Todos os formatos")}>Todos os formatos</button><button className={formatFilter === "Presencial" ? "active-filter" : ""} onClick={() => setFormatFilter("Presencial")}>Presencial</button><button className={formatFilter === "Online" ? "active-filter" : ""} onClick={() => setFormatFilter("Online")}>Online</button><button className={verifiedOnly ? "active-filter" : ""} onClick={() => setVerifiedOnly(!verifiedOnly)}>Com CREF verificado</button></div>}
+        {searched && visibleTrainers.length === 0 ? <div className="empty-state"><MapPin size={24} /><h3>Vamos ampliar a busca?</h3><p>Não encontramos um perfil com esses termos nos dados atuais. Tente outra cidade, bairro ou objetivo.</p><button onClick={() => { setLocation(""); setGoal(""); setQuery(""); setFormatFilter("Todos os formatos"); setVerifiedOnly(false); setSearched(false); }}>Ver todos os profissionais</button></div> : <div className="trainer-grid">{visibleTrainers.map((trainer) => <TrainerCard key={trainer.name} trainer={trainer} />)}</div>}
         <div className="center-action"><a className="text-link" href="/personal-trainer">Ver profissionais por cidade <ArrowRight size={17} /></a></div>
       </section>
 
