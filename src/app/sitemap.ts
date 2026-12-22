@@ -4,14 +4,18 @@ import { cities, specialties } from "@/data/places";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-  const cityUrls = cities.flatMap((city) => [
-    { url: `${base}/personal-trainer/${city.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.8 },
-    ...city.neighborhoods.map((neighborhood) => ({ url: `${base}/personal-trainer/${city.slug}/${neighborhood.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.6 })),
-  ]);
+  const cityUrls = cities.flatMap((city) => {
+    const cityTrainers = trainers.filter((trainer) => trainer.city === city.name);
+    return [
+      { url: `${base}/personal-trainer/${city.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.8 },
+      ...city.neighborhoods.filter((neighborhood) => cityTrainers.some((trainer) => trainer.neighborhood === neighborhood.name)).map((neighborhood) => ({ url: `${base}/personal-trainer/${city.slug}/${neighborhood.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.6 })),
+    ];
+  });
   return [
     { url: `${base}/`, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },
     { url: `${base}/personal-trainer/`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/cadastro/`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
+    { url: `${base}/criterios/`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.4 },
     { url: `${base}/privacidade/`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
     { url: `${base}/termos/`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.3 },
     ...cityUrls,

@@ -44,3 +44,9 @@ test("sitemap lista cidades e perfis", async () => {
   assert.match(xml, /personal-trainer\/sao-paulo-sp/);
   assert.match(xml, /profissional\/mariana-alves/);
 });
+
+test("bairros sem profissionais não entram no sitemap", async () => {
+  const response = await fetch(`${baseUrl}/sitemap.xml`);
+  const xml = await response.text();
+  assert.ok(!xml.includes("/personal-trainer/sao-paulo-sp/moema"));
+});

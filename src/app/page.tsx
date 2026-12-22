@@ -27,7 +27,7 @@ export default function HomePage() {
 
   return (
     <main>
-      <div className="announcement"><Sparkles size={15} /> Perfis em fase de verificação inicial <span>Conheça os critérios <ArrowRight size={14} /></span></div>
+      <div className="announcement"><Sparkles size={15} /> Perfis em fase de verificação inicial <a href="/criterios">Conheça os critérios <ArrowRight size={14} /></a></div>
       <header className="site-header">
         <a href="/" className="brand" aria-label="Personal Trainer Brasil, início"><span className="brand-mark">PT</span><span>personal<span>trainer</span><b>.br</b></span></a>
         <nav aria-label="Navegação principal"><a href="#como-funciona">Como funciona</a><a href="#para-profissionais">Para profissionais</a><a href="#seguranca">Segurança</a></nav>
@@ -60,7 +60,7 @@ export default function HomePage() {
         <div className="section-heading"><div><p className="eyebrow">Para começar</p><h2>{searched && visibleTrainers.length === 0 ? "Ainda estamos chegando aí." : "Profissionais perto de você"}</h2></div><button className="filter-button" onClick={() => setShowAll(!showAll)}><SlidersHorizontal size={17} /> {showAll ? "Ocultar filtros" : "Mais filtros"}</button></div>
         {showAll && <div className="filter-row"><button className="active-filter">Todos os formatos</button><button>Presencial</button><button>Online</button><button>Com CREF verificado</button></div>}
         {searched && visibleTrainers.length === 0 ? <div className="empty-state"><MapPin size={24} /><h3>Vamos ampliar a busca?</h3><p>Não encontramos um perfil com esses termos nos dados de demonstração. Tente outra cidade ou objetivo.</p><button onClick={() => { setLocation(""); setGoal(""); setQuery(""); setSearched(false); }}>Ver todos os profissionais</button></div> : <div className="trainer-grid">{visibleTrainers.map((trainer) => <TrainerCard key={trainer.name} trainer={trainer} />)}</div>}
-        <div className="center-action"><button className="text-link" onClick={() => setSearched(false)}>Ver profissionais por cidade <ArrowRight size={17} /></button></div>
+        <div className="center-action"><a className="text-link" href="/personal-trainer">Ver profissionais por cidade <ArrowRight size={17} /></a></div>
       </section>
 
       <section className="tagline-section"><p>O melhor treino é aquele que cabe na sua rotina, respeita seu objetivo e faz você querer voltar.</p></section>
@@ -69,7 +69,7 @@ export default function HomePage() {
 
       <section className="professional-banner section" id="para-profissionais"><div><p className="eyebrow light">Para personal trainers</p><h2>Seu trabalho merece ser encontrado.</h2><p>Crie um perfil completo, mostre sua especialidade e conecte-se com alunos que já estão procurando por você.</p></div><a href="/cadastro" className="light-button">Quero cadastrar meu perfil <ArrowRight size={17} /></a></section>
 
-      <section className="safety section" id="seguranca"><div className="safety-icon"><ShieldCheck size={27} /></div><div><p className="eyebrow">Escolha com confiança</p><h2>Informação clara antes do primeiro contato.</h2><p>Estamos construindo um diretório que valoriza perfis completos, dados atualizados e profissionais identificados. Os selos de verificação mostram o que já foi conferido.</p></div><a className="text-link" href="#criterios">Conheça nossos critérios <ArrowRight size={17} /></a></section>
+      <section className="safety section" id="seguranca"><div className="safety-icon"><ShieldCheck size={27} /></div><div><p className="eyebrow">Escolha com confiança</p><h2>Informação clara antes do primeiro contato.</h2><p>Estamos construindo um diretório que valoriza perfis completos, dados atualizados e profissionais identificados. Os selos de verificação mostram o que já foi conferido.</p></div><a className="text-link" href="/criterios">Conheça nossos critérios <ArrowRight size={17} /></a></section>
 
       <footer><div className="brand footer-brand"><span className="brand-mark">PT</span><span>personal<span>trainer</span><b>.br</b></span></div><p>Encontre o profissional certo para o seu próximo treino.</p><div className="footer-links"><a href="#como-funciona">Como funciona</a><a href="#seguranca">Segurança</a><a href="/privacidade">Privacidade</a><a href="/termos">Termos</a></div><small>© 2026 Personal Trainer Brasil. Diretório independente.</small></footer>
     </main>
