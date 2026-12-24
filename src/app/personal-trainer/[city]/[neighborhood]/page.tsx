@@ -2,9 +2,11 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowRight, BadgeCheck, MapPin, ShieldCheck, Star } from "lucide-react";
 import { getCity, cities } from "@/data/places";
-import { trainers } from "@/data/trainers";
+import { getCityTrainers } from "@/lib/directory";
 
 type Props = { params: Promise<{ city: string; neighborhood: string }> };
+
+export const dynamic = "force-dynamic";
 
 export function generateStaticParams() {
   return cities.flatMap((city) => city.neighborhoods.map((neighborhood) => ({ city: city.slug, neighborhood: neighborhood.slug })));
@@ -15,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const city = getCity(citySlug);
   const neighborhood = city?.neighborhoods.find((item) => item.slug === neighborhoodSlug);
   if (!city || !neighborhood) return { title: "Local não encontrado | Personal Trainer Brasil" };
-  const matches = trainers.filter((trainer) => trainer.city === city.name && trainer.neighborhood === neighborhood.name);
+  const matches = getCityTrainers(city.name).filter((trainer) => trainer.neighborhood === neighborhood.name);
   return {
     title: `Personal trainer em ${neighborhood.name}, ${city.name} | Personal Trainer Brasil`,
     description: `Encontre personal trainers que atendem em ${neighborhood.name}, ${city.name}. Compare especialidades, formatos de atendimento, disponibilidade e avaliações.`,
@@ -28,8 +30,9 @@ export default async function NeighborhoodPage({ params }: Props) {
   const city = getCity(citySlug);
   const neighborhood = city?.neighborhoods.find((item) => item.slug === neighborhoodSlug);
   if (!city || !neighborhood) notFound();
-  const matches = trainers.filter((trainer) => trainer.city === city.name && trainer.neighborhood === neighborhood.name);
-  const nearby = trainers.filter((trainer) => trainer.city === city.name && trainer.neighborhood !== neighborhood.name);
+  const cityTrainers = getCityTrainers(city.name);
+  const matches = cityTrainers.filter((trainer) => trainer.neighborhood === neighborhood.name);
+  const nearby = cityTrainers.filter((trainer) => trainer.neighborhood !== neighborhood.name);
   const breadcrumb = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Personal trainer", item: "/personal-trainer" }, { "@type": "ListItem", position: 2, name: city.name, item: `/personal-trainer/${city.slug}` }, { "@type": "ListItem", position: 3, name: neighborhood.name }] };
 
   return <>

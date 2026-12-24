@@ -2,9 +2,11 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowRight, BadgeCheck, MapPin, Search, ShieldCheck, Star } from "lucide-react";
 import { getCity, cities } from "@/data/places";
-import { getCityTrainers } from "@/data/trainers";
+import { getCityTrainers } from "@/lib/directory";
 
 type Props = { params: Promise<{ city: string }> };
+
+export const dynamic = "force-dynamic";
 
 export function generateStaticParams() { return cities.map((city) => ({ city: city.slug })); }
 

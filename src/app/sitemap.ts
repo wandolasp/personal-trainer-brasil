@@ -1,13 +1,16 @@
 import type { MetadataRoute } from "next";
-import { trainers } from "@/data/trainers";
 import { cities, specialties } from "@/data/places";
+import { getPublishedTrainers } from "@/lib/directory";
+
+export const dynamic = "force-dynamic";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const base = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const trainers = getPublishedTrainers();
   const cityUrls = cities.flatMap((city) => {
     const cityTrainers = trainers.filter((trainer) => trainer.city === city.name);
     return [
-      { url: `${base}/personal-trainer/${city.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.8 },
+      ...(cityTrainers.length ? [{ url: `${base}/personal-trainer/${city.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.8 }] : []),
       ...city.neighborhoods.filter((neighborhood) => cityTrainers.some((trainer) => trainer.neighborhood === neighborhood.name)).map((neighborhood) => ({ url: `${base}/personal-trainer/${city.slug}/${neighborhood.slug}/`, lastModified: new Date(), changeFrequency: "weekly" as const, priority: 0.6 })),
     ];
   });

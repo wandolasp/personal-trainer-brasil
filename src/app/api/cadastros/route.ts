@@ -1,35 +1,10 @@
 import { NextResponse } from "next/server";
-import Database from "better-sqlite3";
-import path from "node:path";
-import fs from "node:fs";
 
+import { getDatabase } from "@/lib/database";
 import { isAdmin } from "@/lib/admin";
 import { getClientKey, isRateLimited } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
-
-const databaseDirectory = path.join(process.cwd(), "data");
-const databasePath = path.join(databaseDirectory, "personal-trainer-brasil.sqlite");
-
-function getDatabase() {
-  fs.mkdirSync(databaseDirectory, { recursive: true });
-  const database = new Database(databasePath);
-  database.pragma("journal_mode = WAL");
-  database.exec(`CREATE TABLE IF NOT EXISTS professional_leads (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    phone TEXT NOT NULL,
-    city TEXT NOT NULL,
-    neighborhood TEXT,
-    specialty TEXT NOT NULL,
-    cref TEXT,
-    consent_at TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending_review',
-    created_at TEXT NOT NULL
-  )`);
-  return database;
-}
 
 function clean(value: unknown) {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
@@ -38,9 +13,19 @@ function clean(value: unknown) {
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   const database = getDatabase();
-  const leads = database.prepare("SELECT id, name, email, phone, city, neighborhood, specialty, cref, status, created_at FROM professional_leads ORDER BY id DESC").all();
-  database.close();
-  return NextResponse.json({ leads });
+  try {
+    const leads = database.prepare(`
+      SELECT l.id, l.name, l.email, l.phone, l.city, l.neighborhood, l.specialty, l.cref,
+        l.status, l.created_at, p.slug AS profile_slug, p.status AS profile_status,
+        p.published_at
+      FROM professional_leads l
+      LEFT JOIN professional_profiles p ON p.lead_id = l.id
+      ORDER BY l.id DESC
+    `).all();
+    return NextResponse.json({ leads });
+  } finally {
+    database.close();
+  }
 }
 
 export async function POST(request: Request) {
@@ -66,15 +51,15 @@ export async function POST(request: Request) {
     if (!consent) return NextResponse.json({ error: "A autorização de uso dos dados é necessária." }, { status: 400 });
 
     const database = getDatabase();
-    const existing = database.prepare("SELECT id FROM professional_leads WHERE email = ? AND status != 'archived'").get(email);
-    if (existing) {
+    try {
+      const existing = database.prepare("SELECT id FROM professional_leads WHERE email = ? AND status != 'archived'").get(email);
+      if (existing) return NextResponse.json({ error: "Já recebemos um cadastro com este e-mail." }, { status: 409 });
+      const createdAt = new Date().toISOString();
+      const result = database.prepare(`INSERT INTO professional_leads (name, email, phone, city, neighborhood, specialty, cref, consent_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, email, phone, city, neighborhood, specialty, cref, createdAt, createdAt);
+      return NextResponse.json({ id: result.lastInsertRowid.toString(), status: "pending_review" }, { status: 201 });
+    } finally {
       database.close();
-      return NextResponse.json({ error: "Já recebemos um cadastro com este e-mail." }, { status: 409 });
     }
-    const createdAt = new Date().toISOString();
-    const result = database.prepare(`INSERT INTO professional_leads (name, email, phone, city, neighborhood, specialty, cref, consent_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, email, phone, city, neighborhood, specialty, cref, createdAt, createdAt);
-    database.close();
-    return NextResponse.json({ id: result.lastInsertRowid.toString(), status: "pending_review" }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Não foi possível receber o cadastro agora." }, { status: 500 });
   }
