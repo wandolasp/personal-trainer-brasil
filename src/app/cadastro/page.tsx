@@ -17,7 +17,7 @@ export default function RegistrationPage() {
         <div className="registration-intro">
           <p className="eyebrow">Para personal trainers</p>
           <h1>Seu trabalho merece ser encontrado.</h1>
-          <p>Deixe seus dados para entrar na fila de lançamento do diretório. Vamos revisar as informações antes de publicar qualquer perfil.</p>
+          <p>Monte seu perfil em etapas e mostre ao aluno como você atende, quanto custa e quando está disponível. Vamos revisar as informações antes da publicação.</p>
           <ul className="registration-benefits">
             <li><span>01</span><div><strong>Perfil completo</strong><small>Mostre especialidades, formatos e bairros atendidos.</small></div></li>
             <li><span>02</span><div><strong>Mais contexto para o aluno</strong><small>Receba contatos de pessoas que já sabem o que procuram.</small></div></li>

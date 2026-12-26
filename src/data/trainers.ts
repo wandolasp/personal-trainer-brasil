@@ -8,11 +8,13 @@ export type Trainer = {
   goals: string[];
   format: string;
   price: string;
+  pricePeriod?: string;
   rating: string;
   reviews: number;
   initials: string;
+  photoUrl?: string;
   tone: "coral" | "blue" | "green";
-  cref: "Informado" | "Verificado";
+  cref: "Informado" | "Verificado" | "Não informado";
   bio: string;
   availability: string;
 };

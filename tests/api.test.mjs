@@ -25,6 +25,16 @@ test("leitura pública dos cadastros exige sessão", async () => {
   assert.equal(response.status, 401);
 });
 
+test("solicitação de contato sem dados é rejeitada", async () => {
+  const response = await fetch(`${baseUrl}/api/contatos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+  assert.equal(response.status, 400);
+});
+
+test("solicitação para perfil inexistente é rejeitada", async () => {
+  const response = await fetch(`${baseUrl}/api/contatos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: "perfil-inexistente", name: "Pessoa Teste", email: "pessoa@example.test", phone: "11999999999", message: "Quero saber mais sobre atendimento e disponibilidade.", consent: true }) });
+  assert.equal(response.status, 404);
+});
+
 test("página de especialidade responde com conteúdo", async () => {
   const response = await fetch(`${baseUrl}/especialidades/emagrecimento`);
   assert.equal(response.status, 200);

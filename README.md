@@ -46,7 +46,9 @@ O `ADMIN_TOKEN` é obrigatório para acessar `/admin`. Não publique `.env.local
 ## API
 
 ```text
-POST /api/cadastros                 Recebe cadastro público
+POST /api/cadastros                 Recebe cadastro de perfil em etapas
+POST /api/contatos                  Recebe solicitação de contato de aluno
+GET  /api/admin/contatos            Lista solicitações, exige sessão
 POST /api/admin/auth                Cria sessão administrativa
 GET  /api/admin/cadastros           Lista cadastros, exige sessão
 PATCH /api/admin/cadastros          Atualiza status, exige sessão

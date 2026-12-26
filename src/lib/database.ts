@@ -5,6 +5,11 @@ import path from "node:path";
 const databaseDirectory = path.join(process.cwd(), "data");
 const databasePath = path.join(databaseDirectory, "personal-trainer-brasil.sqlite");
 
+function addColumnIfMissing(database: Database.Database, table: string, column: string, definition: string) {
+  const columns = database.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!columns.some((item) => item.name === column)) database.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+
 export function getDatabase() {
   fs.mkdirSync(databaseDirectory, { recursive: true });
   const database = new Database(databasePath);
@@ -51,10 +56,39 @@ export function getDatabase() {
       FOREIGN KEY (lead_id) REFERENCES professional_leads(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS contact_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      profile_slug TEXT NOT NULL,
+      profile_name TEXT NOT NULL,
+      student_name TEXT NOT NULL,
+      student_email TEXT NOT NULL,
+      student_phone TEXT NOT NULL,
+      message TEXT NOT NULL,
+      consent_at TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'new',
+      created_at TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_professional_leads_status ON professional_leads(status);
     CREATE INDEX IF NOT EXISTS idx_professional_profiles_status ON professional_profiles(status);
     CREATE INDEX IF NOT EXISTS idx_professional_profiles_city ON professional_profiles(city);
+    CREATE INDEX IF NOT EXISTS idx_contact_requests_status ON contact_requests(status);
+    CREATE INDEX IF NOT EXISTS idx_contact_requests_profile ON contact_requests(profile_slug);
   `);
+
+  addColumnIfMissing(database, "professional_leads", "bio", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(database, "professional_leads", "format", "TEXT NOT NULL DEFAULT 'A combinar'");
+  addColumnIfMissing(database, "professional_leads", "price_amount", "INTEGER");
+  addColumnIfMissing(database, "professional_leads", "price_period", "TEXT NOT NULL DEFAULT 'sessão'");
+  addColumnIfMissing(database, "professional_leads", "availability", "TEXT NOT NULL DEFAULT 'A confirmar'");
+  addColumnIfMissing(database, "professional_leads", "photo_url", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(database, "professional_leads", "goals_json", "TEXT NOT NULL DEFAULT '[]'");
+  addColumnIfMissing(database, "professional_leads", "whatsapp_opt_in", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(database, "professional_profiles", "photo_url", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(database, "professional_profiles", "price_amount", "INTEGER");
+  addColumnIfMissing(database, "professional_profiles", "price_period", "TEXT NOT NULL DEFAULT 'sessão'");
+  addColumnIfMissing(database, "professional_profiles", "whatsapp_opt_in", "INTEGER NOT NULL DEFAULT 0");
+
   return database;
 }
 

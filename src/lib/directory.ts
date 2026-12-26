@@ -17,21 +17,28 @@ type ProfileRecord = LeadRecord & {
   goals_json: string;
   format: string;
   price: string;
+  price_amount: number | null;
+  price_period: string;
   rating: string;
   reviews: number;
   initials: string;
   tone: "coral" | "blue" | "green";
   availability: string;
   bio: string;
+  photo_url: string;
+  whatsapp_opt_in: number;
   cref: string;
 };
 
+export type ProfileContact = {
+  slug: string;
+  name: string;
+  phone: string;
+  whatsappOptIn: boolean;
+};
+
 function normalize(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
 export function slugify(value: string) {
@@ -70,12 +77,14 @@ function toTrainer(profile: ProfileRecord): Trainer {
     specialty: profile.specialty,
     goals: parseGoals(profile.goals_json, profile.specialty),
     format: profile.format,
-    price: profile.price,
+    price: profile.price_amount ? `A partir de R$ ${profile.price_amount}` : profile.price,
+    pricePeriod: profile.price_period,
     rating: profile.rating,
     reviews: profile.reviews,
     initials: profile.initials,
+    photoUrl: profile.photo_url || undefined,
     tone: profile.tone,
-    cref: profile.cref === "Verificado" ? "Verificado" : "Informado",
+    cref: profile.cref === "Verificado" ? "Verificado" : profile.cref === "Não informado" ? "Não informado" : "Informado",
     bio: profile.bio,
     availability: profile.availability,
   };
@@ -84,7 +93,8 @@ function toTrainer(profile: ProfileRecord): Trainer {
 function readPublishedProfiles(database: DatabaseConnection) {
   return database.prepare(`
     SELECT id, lead_id, slug, name, city, state, neighborhood, specialty, goals_json,
-      format, price, rating, reviews, initials, tone, cref, bio, availability
+      format, price, price_amount, price_period, rating, reviews, initials, tone,
+      cref, bio, availability, photo_url, whatsapp_opt_in
     FROM professional_profiles
     WHERE status = 'published'
     ORDER BY published_at DESC, id DESC
@@ -110,12 +120,29 @@ export function getCityTrainers(city: string) {
   return getPublishedTrainers().filter((trainer) => normalize(trainer.city) === normalize(city));
 }
 
+export function getProfileContact(slug: string): ProfileContact | null {
+  const database = getDatabase();
+  try {
+    const profile = database.prepare(`
+      SELECT p.slug, p.name, l.phone, p.whatsapp_opt_in
+      FROM professional_profiles p
+      JOIN professional_leads l ON l.id = p.lead_id
+      WHERE p.slug = ? AND p.status = 'published'
+    `).get(slug) as { slug: string; name: string; phone: string; whatsapp_opt_in: number } | undefined;
+    if (!profile) return null;
+    return { slug: profile.slug, name: profile.name, phone: profile.phone, whatsappOptIn: Boolean(profile.whatsapp_opt_in) };
+  } finally {
+    database.close();
+  }
+}
+
 export function publishLeadProfile(database: DatabaseConnection, leadId: number, status: string) {
   const lead = database.prepare(`
-    SELECT id, name, city, neighborhood, specialty, cref
+    SELECT id, name, city, neighborhood, specialty, cref, bio, format, price_amount,
+      price_period, availability, photo_url, goals_json, whatsapp_opt_in
     FROM professional_leads
     WHERE id = ?
-  `).get(leadId) as LeadRecord | undefined;
+  `).get(leadId) as (LeadRecord & { bio: string; format: string; price_amount: number | null; price_period: string; availability: string; photo_url: string; goals_json: string; whatsapp_opt_in: number }) | undefined;
   if (!lead) return null;
 
   const now = new Date().toISOString();
@@ -132,11 +159,18 @@ export function publishLeadProfile(database: DatabaseConnection, leadId: number,
     state,
     neighborhood: lead.neighborhood || "",
     specialty: lead.specialty,
-    goalsJson: JSON.stringify([lead.specialty]),
+    goalsJson: lead.goals_json || JSON.stringify([lead.specialty]),
     initials: initials(lead.name),
     tone: toneFor(lead.id),
-    cref: lead.cref ? "Informado" : "Informado",
-    bio: `Perfil publicado a partir das informações enviadas por ${lead.name}. Converse sobre sua rotina, objetivo e condições de atendimento antes de começar.`,
+    cref: lead.cref ? "Informado" : "Não informado",
+    bio: lead.bio || `Perfil publicado a partir das informações enviadas por ${lead.name}. Converse sobre sua rotina, objetivo e condições de atendimento antes de começar.`,
+    format: lead.format || "A combinar",
+    price: lead.price_amount ? `A partir de R$ ${lead.price_amount}` : "A combinar",
+    priceAmount: lead.price_amount,
+    pricePeriod: lead.price_period || "sessão",
+    availability: lead.availability || "A confirmar",
+    photoUrl: lead.photo_url || "",
+    whatsappOptIn: lead.whatsapp_opt_in ? 1 : 0,
     publishedAt,
     now,
     status: nextStatus,
@@ -145,9 +179,11 @@ export function publishLeadProfile(database: DatabaseConnection, leadId: number,
   database.prepare(`
     INSERT INTO professional_profiles (
       lead_id, slug, name, city, state, neighborhood, specialty, goals_json,
-      initials, tone, cref, bio, status, published_at, created_at, updated_at
+      format, price, price_amount, price_period, initials, tone, cref, bio,
+      availability, photo_url, whatsapp_opt_in, status, published_at, created_at, updated_at
     ) VALUES (@leadId, @slug, @name, @city, @state, @neighborhood, @specialty, @goalsJson,
-      @initials, @tone, @cref, @bio, @status, @publishedAt, @now, @now)
+      @format, @price, @priceAmount, @pricePeriod, @initials, @tone, @cref, @bio,
+      @availability, @photoUrl, @whatsappOptIn, @status, @publishedAt, @now, @now)
     ON CONFLICT(lead_id) DO UPDATE SET
       name = excluded.name,
       city = excluded.city,
@@ -155,10 +191,17 @@ export function publishLeadProfile(database: DatabaseConnection, leadId: number,
       neighborhood = excluded.neighborhood,
       specialty = excluded.specialty,
       goals_json = excluded.goals_json,
+      format = excluded.format,
+      price = excluded.price,
+      price_amount = excluded.price_amount,
+      price_period = excluded.price_period,
       initials = excluded.initials,
       tone = excluded.tone,
       cref = excluded.cref,
       bio = excluded.bio,
+      availability = excluded.availability,
+      photo_url = excluded.photo_url,
+      whatsapp_opt_in = excluded.whatsapp_opt_in,
       status = excluded.status,
       published_at = excluded.published_at,
       updated_at = excluded.updated_at

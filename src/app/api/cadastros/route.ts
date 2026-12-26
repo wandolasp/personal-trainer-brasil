@@ -10,6 +10,11 @@ function clean(value: unknown) {
   return typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
 }
 
+function positiveAmount(value: unknown) {
+  const amount = Number(value);
+  return Number.isInteger(amount) && amount > 0 && amount <= 100000 ? amount : null;
+}
+
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   const database = getDatabase();
@@ -41,6 +46,14 @@ export async function POST(request: Request) {
     const neighborhood = clean(body.neighborhood);
     const specialty = clean(body.specialty);
     const cref = clean(body.cref);
+    const bio = clean(body.bio);
+    const format = clean(body.format) || "A combinar";
+    const availability = clean(body.availability) || "A confirmar";
+    const pricePeriod = clean(body.pricePeriod) || "sessão";
+    const priceAmount = positiveAmount(body.priceAmount);
+    const photoUrl = clean(body.photoUrl);
+    const goals = Array.isArray(body.goals) ? body.goals.filter((goal: unknown) => typeof goal === "string").map((goal: string) => clean(goal)).filter(Boolean).slice(0, 8) : [];
+    const whatsappOptIn = body.whatsappOptIn === true ? 1 : 0;
     const consent = body.consent === true;
 
     if (!name || name.length < 2) return NextResponse.json({ error: "Informe seu nome." }, { status: 400 });
@@ -49,13 +62,20 @@ export async function POST(request: Request) {
     if (!city) return NextResponse.json({ error: "Informe sua cidade." }, { status: 400 });
     if (!specialty) return NextResponse.json({ error: "Informe sua principal especialidade." }, { status: 400 });
     if (!consent) return NextResponse.json({ error: "A autorização de uso dos dados é necessária." }, { status: 400 });
+    if (photoUrl && !/^https:\/\//i.test(photoUrl)) return NextResponse.json({ error: "A foto precisa usar uma URL HTTPS." }, { status: 400 });
 
     const database = getDatabase();
     try {
       const existing = database.prepare("SELECT id FROM professional_leads WHERE email = ? AND status != 'archived'").get(email);
       if (existing) return NextResponse.json({ error: "Já recebemos um cadastro com este e-mail." }, { status: 409 });
       const createdAt = new Date().toISOString();
-      const result = database.prepare(`INSERT INTO professional_leads (name, email, phone, city, neighborhood, specialty, cref, consent_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(name, email, phone, city, neighborhood, specialty, cref, createdAt, createdAt);
+      const result = database.prepare(`
+        INSERT INTO professional_leads (
+          name, email, phone, city, neighborhood, specialty, cref, bio, format,
+          price_amount, price_period, availability, photo_url, goals_json,
+          whatsapp_opt_in, consent_at, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(name, email, phone, city, neighborhood, specialty, cref, bio, format, priceAmount, pricePeriod, availability, photoUrl, JSON.stringify(goals.length ? goals : [specialty]), whatsappOptIn, createdAt, createdAt);
       return NextResponse.json({ id: result.lastInsertRowid.toString(), status: "pending_review" }, { status: 201 });
     } finally {
       database.close();
