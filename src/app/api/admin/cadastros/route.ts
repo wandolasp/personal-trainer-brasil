@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdmin } from "@/lib/admin";
 import { getDatabase } from "@/lib/database";
 import { publishLeadProfile } from "@/lib/directory";
+import { isSameOrigin } from "@/lib/admin";
 
 export const runtime = "nodejs";
 
@@ -25,6 +26,7 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!isSameOrigin(request)) return NextResponse.json({ error: "Origem não autorizada." }, { status: 403 });
   const body = await request.json().catch(() => null);
   const id = Number(body?.id);
   const status = body?.status;

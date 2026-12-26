@@ -69,6 +69,7 @@ export function getDatabase() {
       created_at TEXT NOT NULL
     );
 
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_professional_leads_active_email ON professional_leads(email) WHERE status != 'archived';
     CREATE INDEX IF NOT EXISTS idx_professional_leads_status ON professional_leads(status);
     CREATE INDEX IF NOT EXISTS idx_professional_profiles_status ON professional_profiles(status);
     CREATE INDEX IF NOT EXISTS idx_professional_profiles_city ON professional_profiles(city);

@@ -27,9 +27,10 @@ No PowerShell, use `Copy-Item .env.example .env.local` no lugar de `copy` se nec
 ```env
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ADMIN_TOKEN=troque-este-token-local
+TRUST_PROXY=false
 ```
 
-O `ADMIN_TOKEN` é obrigatório para acessar `/admin`. Não publique `.env.local` nem compartilhe o token.
+O `ADMIN_TOKEN` é obrigatório para acessar `/admin`. Não publique `.env.local` nem compartilhe o token. O login tem rate limit local. Configure `TRUST_PROXY=true` apenas quando o deploy estiver atrás de um proxy que sobrescreve `X-Forwarded-For` com o IP real do cliente.
 
 ## Rotas principais
 
@@ -49,6 +50,7 @@ O `ADMIN_TOKEN` é obrigatório para acessar `/admin`. Não publique `.env.local
 POST /api/cadastros                 Recebe cadastro de perfil em etapas
 POST /api/contatos                  Recebe solicitação de contato de aluno
 GET  /api/admin/contatos            Lista solicitações, exige sessão
+GET  /api/health                    Health check do processo e banco
 POST /api/admin/auth                Cria sessão administrativa
 GET  /api/admin/cadastros           Lista cadastros, exige sessão
 PATCH /api/admin/cadastros          Atualiza status, exige sessão

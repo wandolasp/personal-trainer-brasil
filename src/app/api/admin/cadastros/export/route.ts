@@ -6,7 +6,11 @@ import fs from "node:fs";
 export const runtime = "nodejs";
 const columns = ["id", "name", "email", "phone", "city", "neighborhood", "specialty", "cref", "status", "consent_at", "created_at"];
 
-function escapeCsv(value: unknown) { return `"${String(value ?? "").replace(/"/g, '""')}"`; }
+function escapeCsv(value: unknown) {
+  const text = String(value ?? "");
+  const safeText = /^[=+\-@]/.test(text.trimStart()) ? `'${text}` : text;
+  return `"${safeText.replace(/"/g, '""')}"`;
+}
 
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });

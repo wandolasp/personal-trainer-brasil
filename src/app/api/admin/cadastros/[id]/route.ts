@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdmin } from "@/lib/admin";
+import { isAdmin, isSameOrigin } from "@/lib/admin";
 import { getDatabase } from "@/lib/database";
 
 export const runtime = "nodejs";
@@ -8,6 +8,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function POST(request: Request, { params }: Props) {
   if (!(await isAdmin())) return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  if (!isSameOrigin(request)) return NextResponse.json({ error: "Origem não autorizada." }, { status: 403 });
   const body = await request.json().catch(() => null);
   const rawId = body?.id || (await params).id;
   const id = Number(rawId);

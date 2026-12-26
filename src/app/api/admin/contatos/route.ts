@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdmin } from "@/lib/admin";
+import { isAdmin, isSameOrigin } from "@/lib/admin";
 import { getDatabase } from "@/lib/database";
 
 export const runtime = "nodejs";

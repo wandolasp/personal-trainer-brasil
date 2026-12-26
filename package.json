@@ -9,7 +9,8 @@
     "lint": "tsc --noEmit",
     "test:api": "node --test tests/api.test.mjs",
     "test:directory": "node --test tests/directory-search.test.mjs",
-    "test": "npm run test:api && npm run test:directory"
+    "test:security": "node --test tests/security.test.mjs",
+    "test": "npm run test:api && npm run test:directory && npm run test:security"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

@@ -5,7 +5,8 @@ const windowMs = 10 * 60 * 1000;
 const maxRequests = 5;
 
 export function getClientKey(request: Request) {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
+  if (process.env.TRUST_PROXY !== "true") return "local";
+  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "proxy";
 }
 
 export function isRateLimited(key: string) {
