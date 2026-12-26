@@ -9,6 +9,14 @@ test("homepage responde com sucesso", async () => {
   assert.match(await response.text(), /Seu próximo treino começa/);
 });
 
+test("busca avançada aceita filtros pela URL", async () => {
+  const response = await fetch(`${baseUrl}/busca?city=S%C3%A3o%20Paulo&goal=Corrida&sort=price-asc`);
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /Encontre um personal trainer/);
+  assert.match(html, /Corrida/);
+});
+
 test("robots aponta para o sitemap", async () => {
   const response = await fetch(`${baseUrl}/robots.txt`);
   assert.equal(response.status, 200);

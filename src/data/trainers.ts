@@ -8,6 +8,7 @@ export type Trainer = {
   goals: string[];
   format: string;
   price: string;
+  priceAmount?: number;
   pricePeriod?: string;
   rating: string;
   reviews: number;
@@ -30,6 +31,7 @@ export const trainers: Trainer[] = [
     goals: ["Emagrecimento", "Funcional", "Iniciantes"],
     format: "Presencial e online",
     price: "A partir de R$ 85",
+    priceAmount: 85,
     rating: "4,9",
     reviews: 38,
     initials: "MA",
@@ -48,6 +50,7 @@ export const trainers: Trainer[] = [
     goals: ["Hipertrofia", "Força", "Musculação"],
     format: "Academia e condomínio",
     price: "A partir de R$ 110",
+    priceAmount: 110,
     rating: "4,8",
     reviews: 26,
     initials: "RM",
@@ -66,6 +69,7 @@ export const trainers: Trainer[] = [
     goals: ["Corrida", "Condicionamento", "Iniciantes"],
     format: "Parque e online",
     price: "A partir de R$ 75",
+    priceAmount: 75,
     rating: "5,0",
     reviews: 19,
     initials: "CR",

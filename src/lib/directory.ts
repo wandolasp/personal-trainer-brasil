@@ -78,6 +78,7 @@ function toTrainer(profile: ProfileRecord): Trainer {
     goals: parseGoals(profile.goals_json, profile.specialty),
     format: profile.format,
     price: profile.price_amount ? `A partir de R$ ${profile.price_amount}` : profile.price,
+    priceAmount: profile.price_amount || undefined,
     pricePeriod: profile.price_period,
     rating: profile.rating,
     reviews: profile.reviews,

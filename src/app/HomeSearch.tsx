@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, BadgeCheck, CalendarDays, ChevronDown, MapPin, Search, ShieldCheck, SlidersHorizontal, Sparkles, Star, UsersRound } from "lucide-react";
 import type { Trainer } from "@/data/trainers";
 
@@ -9,6 +10,7 @@ const cities = ["São Paulo", "Rio de Janeiro", "Belo Horizonte", "Curitiba", "B
 type HomeSearchProps = { trainers: Trainer[] };
 
 export default function HomeSearch({ trainers }: HomeSearchProps) {
+  const router = useRouter();
   const [location, setLocation] = useState("");
   const [goal, setGoal] = useState("");
   const [query, setQuery] = useState("");
@@ -32,8 +34,10 @@ export default function HomeSearch({ trainers }: HomeSearchProps) {
 
   const handleSearch = (event: React.FormEvent) => {
     event.preventDefault();
-    setSearched(true);
-    document.getElementById("resultados")?.scrollIntoView({ behavior: "smooth" });
+    const params = new URLSearchParams();
+    if (location.trim()) params.set("q", location.trim());
+    if (goal) params.set("goal", goal);
+    router.push(`/busca?${params.toString()}`);
   };
 
   return (
@@ -71,7 +75,7 @@ export default function HomeSearch({ trainers }: HomeSearchProps) {
         <div className="section-heading"><div><p className="eyebrow">Para começar</p><h2>{searched && visibleTrainers.length === 0 ? "Ainda estamos chegando aí." : "Profissionais perto de você"}</h2></div><button className="filter-button" onClick={() => setShowAll(!showAll)}><SlidersHorizontal size={17} /> {showAll ? "Ocultar filtros" : "Mais filtros"}</button></div>
         {showAll && <div className="filter-row"><button className={formatFilter === "Todos os formatos" ? "active-filter" : ""} onClick={() => setFormatFilter("Todos os formatos")}>Todos os formatos</button><button className={formatFilter === "Presencial" ? "active-filter" : ""} onClick={() => setFormatFilter("Presencial")}>Presencial</button><button className={formatFilter === "Online" ? "active-filter" : ""} onClick={() => setFormatFilter("Online")}>Online</button><button className={verifiedOnly ? "active-filter" : ""} onClick={() => setVerifiedOnly(!verifiedOnly)}>Com CREF verificado</button></div>}
         {searched && visibleTrainers.length === 0 ? <div className="empty-state"><MapPin size={24} /><h3>Vamos ampliar a busca?</h3><p>Não encontramos um perfil com esses termos nos dados atuais. Tente outra cidade, bairro ou objetivo.</p><button onClick={() => { setLocation(""); setGoal(""); setQuery(""); setFormatFilter("Todos os formatos"); setVerifiedOnly(false); setSearched(false); }}>Ver todos os profissionais</button></div> : <div className="trainer-grid">{visibleTrainers.map((trainer) => <TrainerCard key={trainer.slug} trainer={trainer} />)}</div>}
-        <div className="center-action"><a className="text-link" href="/personal-trainer">Ver profissionais por cidade <ArrowRight size={17} /></a></div>
+        <div className="center-action"><a className="text-link" href="/busca">Abrir busca avançada <ArrowRight size={17} /></a><a className="text-link" href="/personal-trainer">Ver profissionais por cidade <ArrowRight size={17} /></a></div>
       </section>
 
       <section className="tagline-section"><p>O melhor treino é aquele que cabe na sua rotina, respeita seu objetivo e faz você querer voltar.</p></section>
