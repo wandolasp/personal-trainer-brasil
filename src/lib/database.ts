@@ -27,6 +27,9 @@ export function getDatabase() {
       cref TEXT,
       consent_at TEXT NOT NULL,
       status TEXT NOT NULL DEFAULT 'pending_review',
+      contact_public INTEGER NOT NULL DEFAULT 1,
+      source_import_record_id INTEGER,
+      consent_type TEXT NOT NULL DEFAULT 'professional',
       created_at TEXT NOT NULL
     );
 
@@ -53,6 +56,11 @@ export function getDatabase() {
       published_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
+      import_record_id INTEGER,
+      claim_status TEXT NOT NULL DEFAULT 'claimed',
+      cref_checked_at TEXT,
+      cref_source_url TEXT NOT NULL DEFAULT '',
+      source_type TEXT NOT NULL DEFAULT 'professional_submission',
       FOREIGN KEY (lead_id) REFERENCES professional_leads(id) ON DELETE CASCADE
     );
 
@@ -69,12 +77,80 @@ export function getDatabase() {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS directory_import_batches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      source TEXT NOT NULL,
+      source_name TEXT NOT NULL,
+      pilot_city TEXT NOT NULL DEFAULT 'São Paulo',
+      pilot_state TEXT NOT NULL DEFAULT 'SP',
+      pilot_neighborhood TEXT NOT NULL DEFAULT 'Belém',
+      imported_count INTEGER NOT NULL DEFAULT 0,
+      duplicate_count INTEGER NOT NULL DEFAULT 0,
+      authorized_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS directory_import_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      batch_id INTEGER NOT NULL,
+      source TEXT NOT NULL,
+      source_record_id TEXT NOT NULL,
+      source_name TEXT NOT NULL,
+      source_url TEXT NOT NULL DEFAULT '',
+      name TEXT NOT NULL,
+      city TEXT NOT NULL DEFAULT 'São Paulo',
+      state TEXT NOT NULL DEFAULT 'SP',
+      neighborhood TEXT NOT NULL DEFAULT 'Belém',
+      phone TEXT NOT NULL DEFAULT '',
+      website TEXT NOT NULL DEFAULT '',
+      cref_number TEXT NOT NULL DEFAULT '',
+      cref_status TEXT NOT NULL DEFAULT 'not_checked',
+      cref_checked_at TEXT,
+      cref_source_url TEXT NOT NULL DEFAULT '',
+      identity_match_status TEXT NOT NULL DEFAULT 'not_checked',
+      claim_status TEXT NOT NULL DEFAULT 'unclaimed',
+      claim_confirmed_at TEXT,
+      publication_consent_at TEXT,
+      notes TEXT NOT NULL DEFAULT '',
+      specialty TEXT NOT NULL DEFAULT 'Personal trainer',
+      publication_status TEXT NOT NULL DEFAULT 'unpublished',
+      published_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (batch_id) REFERENCES directory_import_batches(id) ON DELETE RESTRICT,
+      UNIQUE (source, source_record_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS profile_audit_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      import_record_id INTEGER NOT NULL,
+      event_type TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      actor TEXT NOT NULL DEFAULT 'admin',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (import_record_id) REFERENCES directory_import_records(id) ON DELETE RESTRICT
+    );
+
+    CREATE TABLE IF NOT EXISTS verification_evidence (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      import_record_id INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      cref_number TEXT NOT NULL DEFAULT '',
+      source_url TEXT NOT NULL DEFAULT '',
+      checked_at TEXT NOT NULL,
+      notes TEXT NOT NULL DEFAULT '',
+      FOREIGN KEY (import_record_id) REFERENCES directory_import_records(id) ON DELETE RESTRICT
+    );
+
     CREATE UNIQUE INDEX IF NOT EXISTS idx_professional_leads_active_email ON professional_leads(email) WHERE status != 'archived';
     CREATE INDEX IF NOT EXISTS idx_professional_leads_status ON professional_leads(status);
     CREATE INDEX IF NOT EXISTS idx_professional_profiles_status ON professional_profiles(status);
     CREATE INDEX IF NOT EXISTS idx_professional_profiles_city ON professional_profiles(city);
     CREATE INDEX IF NOT EXISTS idx_contact_requests_status ON contact_requests(status);
     CREATE INDEX IF NOT EXISTS idx_contact_requests_profile ON contact_requests(profile_slug);
+    CREATE INDEX IF NOT EXISTS idx_directory_import_records_location ON directory_import_records(city, neighborhood);
+    CREATE INDEX IF NOT EXISTS idx_directory_import_records_review ON directory_import_records(cref_status, claim_status);
+    CREATE INDEX IF NOT EXISTS idx_profile_audit_import_record ON profile_audit_events(import_record_id, created_at);
   `);
 
   addColumnIfMissing(database, "professional_leads", "bio", "TEXT NOT NULL DEFAULT ''");
@@ -85,10 +161,26 @@ export function getDatabase() {
   addColumnIfMissing(database, "professional_leads", "photo_url", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(database, "professional_leads", "goals_json", "TEXT NOT NULL DEFAULT '[]'");
   addColumnIfMissing(database, "professional_leads", "whatsapp_opt_in", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(database, "professional_leads", "contact_public", "INTEGER NOT NULL DEFAULT 1");
+  addColumnIfMissing(database, "professional_leads", "source_import_record_id", "INTEGER");
+  addColumnIfMissing(database, "professional_leads", "consent_type", "TEXT NOT NULL DEFAULT 'professional'");
+  addColumnIfMissing(database, "professional_profiles", "import_record_id", "INTEGER");
+  addColumnIfMissing(database, "professional_profiles", "claim_status", "TEXT NOT NULL DEFAULT 'claimed'");
+  addColumnIfMissing(database, "professional_profiles", "cref_checked_at", "TEXT");
+  addColumnIfMissing(database, "professional_profiles", "cref_source_url", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(database, "professional_profiles", "source_type", "TEXT NOT NULL DEFAULT 'professional_submission'");
+  addColumnIfMissing(database, "directory_import_records", "specialty", "TEXT NOT NULL DEFAULT 'Personal trainer'");
+  addColumnIfMissing(database, "directory_import_records", "publication_status", "TEXT NOT NULL DEFAULT 'unpublished'");
+  addColumnIfMissing(database, "directory_import_records", "published_at", "TEXT");
   addColumnIfMissing(database, "professional_profiles", "photo_url", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(database, "professional_profiles", "price_amount", "INTEGER");
   addColumnIfMissing(database, "professional_profiles", "price_period", "TEXT NOT NULL DEFAULT 'sessão'");
   addColumnIfMissing(database, "professional_profiles", "whatsapp_opt_in", "INTEGER NOT NULL DEFAULT 0");
+
+  database.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_professional_leads_import_record ON professional_leads(source_import_record_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_professional_profiles_import_record ON professional_profiles(import_record_id);
+  `);
 
   return database;
 }

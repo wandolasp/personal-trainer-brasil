@@ -1,6 +1,7 @@
 import { cities } from "@/data/places";
 import { trainers as demoTrainers, type Trainer } from "@/data/trainers";
 import { getDatabase } from "@/lib/database";
+import { canPublishImportedRecord } from "@/lib/directory-imports";
 
 type DatabaseConnection = ReturnType<typeof getDatabase>;
 type LeadRecord = {
@@ -27,6 +28,10 @@ type ProfileRecord = LeadRecord & {
   bio: string;
   photo_url: string;
   whatsapp_opt_in: number;
+  claim_status: "unclaimed" | "claim_pending" | "claimed";
+  cref_checked_at: string | null;
+  cref_source_url: string;
+  source_type: "professional_submission" | "authorized_import";
   cref: string;
 };
 
@@ -88,6 +93,10 @@ function toTrainer(profile: ProfileRecord): Trainer {
     cref: profile.cref === "Verificado" ? "Verificado" : profile.cref === "Não informado" ? "Não informado" : "Informado",
     bio: profile.bio,
     availability: profile.availability,
+    claimStatus: profile.claim_status,
+    crefCheckedAt: profile.cref_checked_at || undefined,
+    crefSourceUrl: profile.cref_source_url || undefined,
+    sourceType: profile.source_type,
   };
 }
 
@@ -95,7 +104,8 @@ function readPublishedProfiles(database: DatabaseConnection) {
   return database.prepare(`
     SELECT id, lead_id, slug, name, city, state, neighborhood, specialty, goals_json,
       format, price, price_amount, price_period, rating, reviews, initials, tone,
-      cref, bio, availability, photo_url, whatsapp_opt_in
+      cref, bio, availability, photo_url, whatsapp_opt_in, claim_status,
+      cref_checked_at, cref_source_url, source_type
     FROM professional_profiles
     WHERE status = 'published'
     ORDER BY published_at DESC, id DESC
@@ -128,13 +138,69 @@ export function getProfileContact(slug: string): ProfileContact | null {
       SELECT p.slug, p.name, l.phone, p.whatsapp_opt_in
       FROM professional_profiles p
       JOIN professional_leads l ON l.id = p.lead_id
-      WHERE p.slug = ? AND p.status = 'published'
+      WHERE p.slug = ? AND p.status = 'published' AND l.contact_public = 1
     `).get(slug) as { slug: string; name: string; phone: string; whatsapp_opt_in: number } | undefined;
     if (!profile) return null;
     return { slug: profile.slug, name: profile.name, phone: profile.phone, whatsappOptIn: Boolean(profile.whatsapp_opt_in) };
   } finally {
     database.close();
   }
+}
+
+export function publishImportedProfile(database: DatabaseConnection, importRecordId: number) {
+  const record = database.prepare(`
+    SELECT * FROM directory_import_records
+    WHERE id = ? AND city = ? AND neighborhood = ?
+  `).get(importRecordId, "São Paulo", "Belém") as Record<string, unknown> | undefined;
+  if (!record) return { error: "Registro do piloto não encontrado." } as const;
+  if (!canPublishImportedRecord({ crefStatus: String(record.cref_status), identityMatchStatus: String(record.identity_match_status) })) {
+    return { error: "Só é possível publicar após CREF ativo e identidade correspondente." } as const;
+  }
+  const now = new Date().toISOString();
+  const claimStatus = record.claim_status === "claimed" ? "claimed" : "unclaimed";
+  const existingLead = database.prepare("SELECT id FROM professional_leads WHERE source_import_record_id = ?").get(importRecordId) as { id: number } | undefined;
+  const leadId = existingLead?.id || Number(database.prepare(`
+    INSERT INTO professional_leads (
+      name, email, phone, city, neighborhood, specialty, cref, consent_at, status,
+      contact_public, source_import_record_id, consent_type, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'approved', 0, ?, 'directory_import', ?)
+  `).run(record.name, `import-${importRecordId}@internal.invalid`, record.phone || "", record.city, record.neighborhood, record.specialty || "Personal trainer", record.cref_number, now, importRecordId, now).lastInsertRowid);
+  const current = database.prepare("SELECT slug FROM professional_profiles WHERE import_record_id = ?").get(importRecordId) as { slug: string } | undefined;
+  const slug = current?.slug || uniqueProfileSlug(database, slugify(String(record.name)));
+  const profile = {
+    leadId, importRecordId, slug, name: record.name, city: record.city, state: record.state,
+    neighborhood: record.neighborhood, specialty: record.specialty || "Personal trainer",
+    goalsJson: JSON.stringify([record.specialty || "Personal trainer"]), initials: initials(String(record.name)),
+    tone: toneFor(importRecordId), cref: "Verificado", crefCheckedAt: record.cref_checked_at,
+    crefSourceUrl: record.cref_source_url, claimStatus,
+    bio: "Perfil encontrado em fonte autorizada. As informações são mínimas enquanto aguardamos a confirmação do profissional.",
+    format: "A confirmar", price: "A combinar", priceAmount: null, pricePeriod: "sessão",
+    availability: "A confirmar", photoUrl: "", whatsappOptIn: 0, publishedAt: now, updatedAt: now,
+  };
+  if (current) {
+    database.prepare(`
+      UPDATE professional_profiles SET status = 'published', published_at = @publishedAt,
+        updated_at = @updatedAt, cref = @cref, cref_checked_at = @crefCheckedAt,
+        cref_source_url = @crefSourceUrl, claim_status = @claimStatus
+      WHERE import_record_id = @importRecordId
+    `).run(profile);
+  } else {
+    database.prepare(`
+      INSERT INTO professional_profiles (
+        lead_id, slug, name, city, state, neighborhood, specialty, goals_json, format, price,
+        price_amount, price_period, initials, tone, cref, bio, availability, photo_url,
+        whatsapp_opt_in, status, published_at, created_at, updated_at, import_record_id,
+        claim_status, cref_checked_at, cref_source_url, source_type
+      ) VALUES (@leadId, @slug, @name, @city, @state, @neighborhood, @specialty, @goalsJson,
+        @format, @price, @priceAmount, @pricePeriod, @initials, @tone, @cref, @bio,
+        @availability, @photoUrl, @whatsappOptIn, 'published', @publishedAt, @updatedAt,
+        @updatedAt, @importRecordId, @claimStatus, @crefCheckedAt, @crefSourceUrl, 'authorized_import')
+    `).run(profile);
+  }
+  database.prepare("UPDATE professional_leads SET contact_public = ? WHERE source_import_record_id = ?").run(claimStatus === "claimed" ? 1 : 0, importRecordId);
+  database.prepare("UPDATE directory_import_records SET publication_status = 'published', published_at = ?, publication_consent_at = ? WHERE id = ?").run(now, now, importRecordId);
+  database.prepare("INSERT INTO profile_audit_events (import_record_id, event_type, summary, actor, created_at) VALUES (?, 'published', ?, 'admin', ?)").run(importRecordId, "Publicado como perfil mínimo após CREF ativo e identidade correspondente; contato bloqueado até reivindicação.", now);
+  return database.prepare("SELECT slug, status, published_at FROM professional_profiles WHERE import_record_id = ?").get(importRecordId);
 }
 
 export function publishLeadProfile(database: DatabaseConnection, leadId: number, status: string) {

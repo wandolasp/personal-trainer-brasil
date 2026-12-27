@@ -33,6 +33,16 @@ test("leitura pública dos cadastros exige sessão", async () => {
   assert.equal(response.status, 401);
 });
 
+test("fila de importação do piloto exige sessão administrativa", async () => {
+  const response = await fetch(`${baseUrl}/api/admin/importacoes`);
+  assert.equal(response.status, 401);
+});
+
+test("importação do piloto não aceita gravação sem autenticação", async () => {
+  const response = await fetch(`${baseUrl}/api/admin/importacoes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: "authorized_csv", sourceName: "teste", authorizedSource: true, records: [] }) });
+  assert.equal(response.status, 401);
+});
+
 test("solicitação de contato sem dados é rejeitada", async () => {
   const response = await fetch(`${baseUrl}/api/contatos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
   assert.equal(response.status, 400);

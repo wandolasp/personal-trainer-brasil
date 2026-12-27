@@ -10,7 +10,8 @@
     "test:api": "node --test tests/api.test.mjs",
     "test:directory": "node --test tests/directory-search.test.mjs",
     "test:security": "node --test tests/security.test.mjs",
-    "test": "npm run test:api && npm run test:directory && npm run test:security"
+    "test:imports": "node --test tests/directory-imports.test.mjs",
+    "test": "npm run test:api && npm run test:directory && npm run test:security && npm run test:imports"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

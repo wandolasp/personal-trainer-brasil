@@ -18,6 +18,10 @@ export type Trainer = {
   cref: "Informado" | "Verificado" | "Não informado";
   bio: string;
   availability: string;
+  claimStatus?: "unclaimed" | "claim_pending" | "claimed";
+  crefCheckedAt?: string;
+  crefSourceUrl?: string;
+  sourceType?: "professional_submission" | "authorized_import";
 };
 
 export const trainers: Trainer[] = [
