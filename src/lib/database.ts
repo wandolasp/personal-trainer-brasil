@@ -112,6 +112,8 @@ export function getDatabase() {
       claim_confirmed_at TEXT,
       publication_consent_at TEXT,
       notes TEXT NOT NULL DEFAULT '',
+      photo_url TEXT NOT NULL DEFAULT '',
+      photo_authorized INTEGER NOT NULL DEFAULT 0,
       specialty TEXT NOT NULL DEFAULT 'Personal trainer',
       publication_status TEXT NOT NULL DEFAULT 'unpublished',
       published_at TEXT,
@@ -169,6 +171,8 @@ export function getDatabase() {
   addColumnIfMissing(database, "professional_profiles", "cref_checked_at", "TEXT");
   addColumnIfMissing(database, "professional_profiles", "cref_source_url", "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing(database, "professional_profiles", "source_type", "TEXT NOT NULL DEFAULT 'professional_submission'");
+  addColumnIfMissing(database, "directory_import_records", "photo_url", "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(database, "directory_import_records", "photo_authorized", "INTEGER NOT NULL DEFAULT 0");
   addColumnIfMissing(database, "directory_import_records", "specialty", "TEXT NOT NULL DEFAULT 'Personal trainer'");
   addColumnIfMissing(database, "directory_import_records", "publication_status", "TEXT NOT NULL DEFAULT 'unpublished'");
   addColumnIfMissing(database, "directory_import_records", "published_at", "TEXT");
@@ -178,6 +182,7 @@ export function getDatabase() {
   addColumnIfMissing(database, "professional_profiles", "whatsapp_opt_in", "INTEGER NOT NULL DEFAULT 0");
 
   database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_directory_import_records_publication ON directory_import_records(publication_status);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_professional_leads_import_record ON professional_leads(source_import_record_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_professional_profiles_import_record ON professional_profiles(import_record_id);
   `);

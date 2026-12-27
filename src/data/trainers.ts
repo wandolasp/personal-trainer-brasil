@@ -15,7 +15,7 @@ export type Trainer = {
   initials: string;
   photoUrl?: string;
   tone: "coral" | "blue" | "green";
-  cref: "Informado" | "Verificado" | "Não informado";
+  cref: "Informado" | "Verificado" | "Não conferido" | "Não informado";
   bio: string;
   availability: string;
   claimStatus?: "unclaimed" | "claim_pending" | "claimed";

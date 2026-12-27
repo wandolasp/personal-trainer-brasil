@@ -11,24 +11,25 @@ const module = { exports: {} };
 new Function("require", "module", "exports", compiled)(require, module, module.exports);
 const { parseDirectoryCsv, validateImportedRecord, pilotLocation, canPublishImportedRecord } = module.exports;
 
-const baseRecord = { sourceRecordId: "places-1", name: "Profissional de Teste", neighborhood: "Belém", phone: "+55 (11) 99999-0000", website: "https://example.test", sourceUrl: "https://maps.example.test/place/1" };
+const baseRecord = { sourceRecordId: "places-1", name: "Profissional de Teste", city: "São Paulo", state: "SP", neighborhood: "Belém", phone: "+55 (11) 99999-0000", website: "https://example.test", sourceUrl: "https://maps.example.test/place/1" };
 
-test("escopo do piloto é Belém, São Paulo/SP", () => {
+test("a localidade de referência continua disponível", () => {
   assert.deepEqual(pilotLocation, { city: "São Paulo", state: "SP", neighborhood: "Belém" });
 });
 
 test("CSV parseia cabeçalho e valores com aspas e vírgula", () => {
-  const records = parseDirectoryCsv('source_record_id,name,neighborhood,phone,website,source_url\n"ref-1","Profissional, Teste",Belém,,https://example.test,https://source.test/item');
+  const records = parseDirectoryCsv('source_record_id,name,city,state,neighborhood,phone,website,source_url\n"ref-1","Profissional, Teste",São Paulo,SP,Belém,,https://example.test,https://source.test/item');
   assert.equal(records[0].name, "Profissional, Teste");
   assert.equal(records[0].sourceRecordId, "ref-1");
+  assert.equal(records[0].city, "São Paulo");
 });
 
-test("CSV exige identificador, nome e bairro", () => {
-  assert.throws(() => parseDirectoryCsv("name,neighborhood\nNome,Belém"), /source_record_id/);
+test("CSV exige identificador, nome, cidade, estado e bairro", () => {
+  assert.throws(() => parseDirectoryCsv("name,city,state,neighborhood\nNome,São Paulo,SP,Belém"), /source_record_id/);
 });
 
 test("CSV rejeita campo com aspas sem fechamento", () => {
-  assert.throws(() => parseDirectoryCsv('source_record_id,name,neighborhood\n"id-1,Nome,Belém'), /aspa sem fechamento/);
+  assert.throws(() => parseDirectoryCsv('source_record_id,name,city,state,neighborhood\n"id-1,Nome,São Paulo,SP,Belém'), /aspa sem fechamento/);
 });
 
 test("registro do bairro piloto é válido e normaliza telefone", () => {
@@ -37,9 +38,10 @@ test("registro do bairro piloto é válido e normaliza telefone", () => {
   assert.equal(result.value.phone, "+55 (11) 99999-0000");
 });
 
-test("registro de outro bairro é rejeitado", () => {
-  const result = validateImportedRecord({ ...baseRecord, neighborhood: "Tatuapé" });
-  assert.match(result.error, /bairro Belém/);
+test("outro bairro e outra cidade são aceitos com localidade explícita", () => {
+  const result = validateImportedRecord({ ...baseRecord, city: "Rio de Janeiro", state: "RJ", neighborhood: "Copacabana" });
+  assert.equal(result.value.city, "Rio de Janeiro");
+  assert.equal(result.value.neighborhood, "Copacabana");
 });
 
 test("URLs externas precisam usar HTTPS", () => {
@@ -51,9 +53,12 @@ test("registro malformado não derruba a validação", () => {
   assert.match(validateImportedRecord({ name: 42 }).error, /source_record_id/);
 });
 
-test("publicação exige CREF ativo e identidade correspondente", () => {
-  assert.equal(canPublishImportedRecord({ crefStatus: "not_checked", identityMatchStatus: "matched" }), false);
-  assert.equal(canPublishImportedRecord({ crefStatus: "inactive", identityMatchStatus: "matched" }), false);
-  assert.equal(canPublishImportedRecord({ crefStatus: "active", identityMatchStatus: "uncertain" }), false);
-  assert.equal(canPublishImportedRecord({ crefStatus: "active", identityMatchStatus: "matched" }), true);
+test("publicação exige apenas confirmação administrativa explícita", () => {
+  assert.equal(canPublishImportedRecord({ publicationConfirmed: false }), false);
+  assert.equal(canPublishImportedRecord({ publicationConfirmed: true }), true);
+});
+
+test("foto exige HTTPS e autorização", () => {
+  assert.match(validateImportedRecord({ ...baseRecord, photoUrl: "https://cdn.example.test/photo.jpg", photoAuthorized: true }).value.photoUrl, /https/);
+  assert.match(validateImportedRecord({ ...baseRecord, photoUrl: "https://cdn.example.test/photo.jpg" }).error, /autorização/);
 });

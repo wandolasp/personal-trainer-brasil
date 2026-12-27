@@ -1,6 +1,6 @@
 import { BadgeCheck, CircleHelp, ShieldCheck } from "lucide-react";
 
-type TrustLevel = "verified" | "claimed" | "informed" | "unclaimed" | "missing";
+type TrustLevel = "verified" | "claimed" | "informed" | "unclaimed" | "unverified" | "missing";
 
 type TrustBadgeProps = {
   level: TrustLevel;
@@ -12,6 +12,7 @@ const labels: Record<TrustLevel, string> = {
   claimed: "Perfil reivindicado",
   informed: "Informação enviada",
   unclaimed: "Perfil não reivindicado",
+  unverified: "CREF não conferido",
   missing: "Não informado",
 };
 

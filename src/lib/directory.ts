@@ -90,7 +90,7 @@ function toTrainer(profile: ProfileRecord): Trainer {
     initials: profile.initials,
     photoUrl: profile.photo_url || undefined,
     tone: profile.tone,
-    cref: profile.cref === "Verificado" ? "Verificado" : profile.cref === "Não informado" ? "Não informado" : "Informado",
+    cref: profile.cref === "Verificado" ? "Verificado" : profile.cref === "Não informado" ? "Não informado" : profile.cref === "Não conferido" ? "Não conferido" : "Informado",
     bio: profile.bio,
     availability: profile.availability,
     claimStatus: profile.claim_status,
@@ -150,11 +150,11 @@ export function getProfileContact(slug: string): ProfileContact | null {
 export function publishImportedProfile(database: DatabaseConnection, importRecordId: number) {
   const record = database.prepare(`
     SELECT * FROM directory_import_records
-    WHERE id = ? AND city = ? AND neighborhood = ?
-  `).get(importRecordId, "São Paulo", "Belém") as Record<string, unknown> | undefined;
+    WHERE id = ?
+  `).get(importRecordId) as Record<string, unknown> | undefined;
   if (!record) return { error: "Registro do piloto não encontrado." } as const;
-  if (!canPublishImportedRecord({ crefStatus: String(record.cref_status), identityMatchStatus: String(record.identity_match_status) })) {
-    return { error: "Só é possível publicar após CREF ativo e identidade correspondente." } as const;
+  if (!canPublishImportedRecord({ publicationConfirmed: record.publication_status === "published" })) {
+    return { error: "A publicação precisa ser confirmada pelo administrador." } as const;
   }
   const now = new Date().toISOString();
   const claimStatus = record.claim_status === "claimed" ? "claimed" : "unclaimed";
@@ -171,17 +171,18 @@ export function publishImportedProfile(database: DatabaseConnection, importRecor
     leadId, importRecordId, slug, name: record.name, city: record.city, state: record.state,
     neighborhood: record.neighborhood, specialty: record.specialty || "Personal trainer",
     goalsJson: JSON.stringify([record.specialty || "Personal trainer"]), initials: initials(String(record.name)),
-    tone: toneFor(importRecordId), cref: "Verificado", crefCheckedAt: record.cref_checked_at,
+    tone: toneFor(importRecordId), cref: record.cref_status === "active" ? "Verificado" : "Não conferido", crefCheckedAt: record.cref_checked_at,
     crefSourceUrl: record.cref_source_url, claimStatus,
     bio: "Perfil encontrado em fonte autorizada. As informações são mínimas enquanto aguardamos a confirmação do profissional.",
     format: "A confirmar", price: "A combinar", priceAmount: null, pricePeriod: "sessão",
-    availability: "A confirmar", photoUrl: "", whatsappOptIn: 0, publishedAt: now, updatedAt: now,
+    availability: "A confirmar", photoUrl: record.photo_authorized ? String(record.photo_url || "") : "", whatsappOptIn: 0, publishedAt: now, updatedAt: now,
   };
   if (current) {
     database.prepare(`
       UPDATE professional_profiles SET status = 'published', published_at = @publishedAt,
         updated_at = @updatedAt, cref = @cref, cref_checked_at = @crefCheckedAt,
-        cref_source_url = @crefSourceUrl, claim_status = @claimStatus
+        cref_source_url = @crefSourceUrl, claim_status = @claimStatus, photo_url = @photoUrl,
+        name = @name, bio = @bio
       WHERE import_record_id = @importRecordId
     `).run(profile);
   } else {
@@ -199,7 +200,7 @@ export function publishImportedProfile(database: DatabaseConnection, importRecor
   }
   database.prepare("UPDATE professional_leads SET contact_public = ? WHERE source_import_record_id = ?").run(claimStatus === "claimed" ? 1 : 0, importRecordId);
   database.prepare("UPDATE directory_import_records SET publication_status = 'published', published_at = ?, publication_consent_at = ? WHERE id = ?").run(now, now, importRecordId);
-  database.prepare("INSERT INTO profile_audit_events (import_record_id, event_type, summary, actor, created_at) VALUES (?, 'published', ?, 'admin', ?)").run(importRecordId, "Publicado como perfil mínimo após CREF ativo e identidade correspondente; contato bloqueado até reivindicação.", now);
+  database.prepare("INSERT INTO profile_audit_events (import_record_id, event_type, summary, actor, created_at) VALUES (?, 'published', ?, 'admin', ?)").run(importRecordId, "Publicado como perfil mínimo após confirmação administrativa; CREF e identidade permanecem exibidos em seus estados próprios; contato bloqueado até reivindicação.", now);
   return database.prepare("SELECT slug, status, published_at FROM professional_profiles WHERE import_record_id = ?").get(importRecordId);
 }
 

@@ -11,16 +11,20 @@ export type ImportedDirectoryInput = {
   sourceRecordId: string;
   name: string;
   neighborhood: string;
+  city?: string;
+  state?: string;
   phone?: string;
   website?: string;
   sourceUrl?: string;
+  photoUrl?: string;
+  photoAuthorized?: boolean;
   crefNumber?: string;
 };
 
 export type ImportPublicationStatus = "unpublished" | "published" | "suspended";
 
-export function canPublishImportedRecord(record: { crefStatus: string; identityMatchStatus: string }) {
-  return record.crefStatus === "active" && record.identityMatchStatus === "matched";
+export function canPublishImportedRecord(record: { publicationConfirmed: boolean }) {
+  return record.publicationConfirmed;
 }
 
 function normalize(value: string) {
@@ -71,7 +75,7 @@ export function parseDirectoryCsv(csv: string): ImportedDirectoryInput[] {
   const rows = parseCsvRows(csv.trimStart().replace(/^\uFEFF/, ""));
   if (rows.length < 2) throw new Error("Inclua o cabeçalho e pelo menos uma linha no CSV.");
   const headers = rows[0].map((value) => normalize(value).replace(/[\s-]+/g, "_"));
-  const required = ["source_record_id", "name", "neighborhood"];
+  const required = ["source_record_id", "name", "city", "state", "neighborhood"];
   if (required.some((header) => !headers.includes(header))) {
     throw new Error("O CSV precisa das colunas source_record_id, name e neighborhood.");
   }
@@ -90,6 +94,10 @@ export function parseDirectoryCsv(csv: string): ImportedDirectoryInput[] {
       phone: value(row, "phone"),
       website: value(row, "website"),
       sourceUrl: value(row, "source_url"),
+      photoUrl: value(row, "photo_url"),
+      photoAuthorized: value(row, "photo_authorized").toLowerCase() === "true" || value(row, "photo_authorized") === "1",
+      city: value(row, "city") || pilotLocation.city,
+      state: value(row, "state") || pilotLocation.state,
       crefNumber: value(row, "cref_number"),
     };
   });
@@ -103,16 +111,24 @@ export function validateImportedRecord(record: ImportedDirectoryInput) {
   const phone = typeof record.phone === "string" ? record.phone.trim().replace(/\s+/g, " ") : "";
   const website = typeof record.website === "string" ? record.website.trim() : "";
   const sourceUrl = typeof record.sourceUrl === "string" ? record.sourceUrl.trim() : "";
+  const photoUrl = typeof record.photoUrl === "string" ? record.photoUrl.trim() : "";
+  const photoAuthorized = record.photoAuthorized === true;
+  const city = typeof record.city === "string" ? record.city.trim().replace(/\s+/g, " ") : "";
+  const state = typeof record.state === "string" ? record.state.trim().toUpperCase() : "";
   const crefNumber = typeof record.crefNumber === "string" ? record.crefNumber.trim() : "";
 
   if (!sourceRecordId || sourceRecordId.length > 200) return { error: "Cada linha precisa de um source_record_id válido (até 200 caracteres)." } as const;
   if (name.length < 2 || name.length > 120) return { error: "Cada nome precisa ter entre 2 e 120 caracteres." } as const;
-  if (normalize(neighborhood) !== normalize(pilotLocation.neighborhood)) return { error: "Este lote aceita apenas o bairro Belém, em São Paulo/SP." } as const;
+  if (!city || city.length > 100) return { error: `Informe uma cidade válida para ${name}.` } as const;
+  if (!/^[A-Z]{2}$/.test(state)) return { error: `Informe o estado UF para ${name}.` } as const;
+  if (!neighborhood || neighborhood.length > 100) return { error: `Informe um bairro válido para ${name}.` } as const;
   if (phone.length > 40 || (phone && !/^[+\d() .-]+$/.test(phone))) return { error: `Telefone inválido para ${name}.` } as const;
   if (website && !isHttpsUrl(website)) return { error: `O site de ${name} precisa usar HTTPS.` } as const;
   if (sourceUrl && !isHttpsUrl(sourceUrl)) return { error: `A URL de origem de ${name} precisa usar HTTPS.` } as const;
+  if (photoUrl && !isHttpsUrl(photoUrl)) return { error: `A foto de ${name} precisa usar HTTPS.` } as const;
+  if (photoUrl && !photoAuthorized) return { error: `A foto de ${name} exige confirmação de autorização de uso.` } as const;
   if (crefNumber.length > 40 || (crefNumber && !/^[A-Za-z0-9À-ÖØ-öø-ÿ./ -]+$/.test(crefNumber))) return { error: `O número de CREF de ${name} contém caracteres inválidos.` } as const;
-  return { value: { sourceRecordId, name, neighborhood: pilotLocation.neighborhood, phone, website, sourceUrl, crefNumber } } as const;
+  return { value: { sourceRecordId, name, city, state, neighborhood, phone, website, sourceUrl, photoUrl, photoAuthorized, crefNumber } } as const;
 }
 
 export function isHttpsUrl(value: string) {

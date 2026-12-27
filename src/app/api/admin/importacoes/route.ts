@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { isAdmin, isSameOrigin } from "@/lib/admin";
 import { getDatabase } from "@/lib/database";
 import { publishImportedProfile } from "@/lib/directory";
-import { canPublishImportedRecord, importSources, parseDirectoryCsv, pilotLocation, validateImportedRecord, type ImportSource, type ImportedDirectoryInput } from "@/lib/directory-imports";
+import { importSources, parseDirectoryCsv, pilotLocation, validateImportedRecord, type ImportSource, type ImportedDirectoryInput } from "@/lib/directory-imports";
 
 export const runtime = "nodejs";
 const crefStatuses = ["not_checked", "active", "inactive", "uncertain"] as const;
@@ -57,20 +57,19 @@ export async function GET() {
       SELECT r.id, r.batch_id, r.source, r.source_record_id, r.source_name, r.source_url,
         r.name, r.city, r.state, r.neighborhood, r.phone, r.website, r.cref_number,
         r.cref_status, r.cref_checked_at, r.cref_source_url, r.identity_match_status,
-        r.claim_status, r.publication_status, r.published_at, r.notes, r.created_at, r.updated_at, b.source_name AS batch_source_name,
+        r.claim_status, r.photo_url, r.photo_authorized, r.publication_status, r.published_at, r.notes, r.created_at, r.updated_at, b.source_name AS batch_source_name,
         (SELECT COUNT(*) FROM verification_evidence e WHERE e.import_record_id = r.id) AS evidence_count
       FROM directory_import_records r
       JOIN directory_import_batches b ON b.id = r.batch_id
-      WHERE r.city = ? AND r.neighborhood = ?
-      ORDER BY r.id DESC LIMIT 500
-    `).all(pilotLocation.city, pilotLocation.neighborhood);
+      ORDER BY r.id DESC LIMIT 1000
+    `).all();
     const totals = database.prepare(`
       SELECT COUNT(*) AS total,
         COALESCE(SUM(CASE WHEN cref_status = 'active' THEN 1 ELSE 0 END), 0) AS cref_active,
         COALESCE(SUM(CASE WHEN identity_match_status = 'uncertain' THEN 1 ELSE 0 END), 0) AS uncertain,
         COALESCE(SUM(CASE WHEN claim_status = 'claimed' THEN 1 ELSE 0 END), 0) AS claimed
-      FROM directory_import_records WHERE city = ? AND neighborhood = ?
-    `).get(pilotLocation.city, pilotLocation.neighborhood);
+      FROM directory_import_records
+    `).get();
     return NextResponse.json({ records, totals });
   } finally {
     database.close();
@@ -87,8 +86,6 @@ export async function POST(request: Request) {
   const source = clean(body.source, 40) as ImportSource;
   const sourceName = clean(body.sourceName, 120);
   if (!(importSources as readonly string[]).includes(source) || !sourceName) return NextResponse.json({ error: "Informe uma fonte permitida e seu nome." }, { status: 400 });
-  if (body.city && clean(body.city, 80).toLowerCase() !== pilotLocation.city.toLowerCase()) return NextResponse.json({ error: "Este piloto aceita somente São Paulo/SP." }, { status: 400 });
-  if (body.neighborhood && clean(body.neighborhood, 80).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() !== "belem") return NextResponse.json({ error: "Este piloto aceita somente o bairro Belém." }, { status: 400 });
 
   let records: ImportRecord[];
   try {
@@ -112,14 +109,14 @@ export async function POST(request: Request) {
       const batch = database.prepare(`
         INSERT INTO directory_import_batches (source, source_name, pilot_city, pilot_state, pilot_neighborhood, authorized_at, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(source, sourceName, pilotLocation.city, pilotLocation.state, pilotLocation.neighborhood, now, now);
+      `).run(source, sourceName, "multiple", "multiple", "multiple", now, now);
       let importedCount = 0;
       let duplicateCount = 0;
       const insert = database.prepare(`
         INSERT OR IGNORE INTO directory_import_records (
           batch_id, source, source_record_id, source_name, source_url, name, city, state,
-          neighborhood, phone, website, cref_number, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          neighborhood, phone, website, photo_url, photo_authorized, cref_number, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
       const audit = database.prepare(`
         INSERT INTO profile_audit_events (import_record_id, event_type, summary, actor, created_at)
@@ -129,7 +126,7 @@ export async function POST(request: Request) {
         const entry = validated[index];
         if (!entry || !("value" in entry) || !entry.value) continue;
         const item = entry.value;
-        const inserted = insert.run(batch.lastInsertRowid, source, item.sourceRecordId, sourceName, item.sourceUrl, item.name, pilotLocation.city, pilotLocation.state, pilotLocation.neighborhood, item.phone, item.website, item.crefNumber || "", now, now);
+        const inserted = insert.run(batch.lastInsertRowid, source, item.sourceRecordId, sourceName, item.sourceUrl, item.name, item.city || pilotLocation.city, item.state || pilotLocation.state, item.neighborhood, item.phone, item.website, item.photoUrl || "", item.photoAuthorized ? 1 : 0, item.crefNumber || "", now, now);
         if (!inserted.changes) {
           duplicateCount += 1;
           continue;
@@ -159,16 +156,20 @@ export async function PATCH(request: Request) {
   const claimStatus = body.claimStatus === undefined ? undefined : clean(body.claimStatus, 30);
   const publicationStatus = body.publicationStatus === undefined ? undefined : clean(body.publicationStatus, 30);
   const crefNumber = body.crefNumber === undefined ? undefined : clean(body.crefNumber, 40);
+  const photoUrl = body.photoUrl === undefined ? undefined : clean(body.photoUrl, 500);
+  const photoAuthorized = body.photoAuthorized === true;
   const crefSourceUrl = body.crefSourceUrl === undefined ? undefined : clean(body.crefSourceUrl, 500);
   const notes = body.notes === undefined ? undefined : clean(body.notes, 1000);
   const claimConfirmed = body.claimConfirmed === true;
-  if (!crefStatus && !identityStatus && !claimStatus && !publicationStatus && crefNumber === undefined && crefSourceUrl === undefined && notes === undefined) return NextResponse.json({ error: "Nenhuma atualização informada." }, { status: 400 });
+  if (!crefStatus && !identityStatus && !claimStatus && !publicationStatus && crefNumber === undefined && photoUrl === undefined && crefSourceUrl === undefined && notes === undefined) return NextResponse.json({ error: "Nenhuma atualização informada." }, { status: 400 });
   if (crefStatus && !(crefStatuses as readonly string[]).includes(crefStatus)) return NextResponse.json({ error: "Estado de CREF inválido." }, { status: 400 });
   if (identityStatus && !(identityStatuses as readonly string[]).includes(identityStatus)) return NextResponse.json({ error: "Estado de identidade inválido." }, { status: 400 });
   if (claimStatus && !(claimStatuses as readonly string[]).includes(claimStatus)) return NextResponse.json({ error: "Estado de reivindicação inválido." }, { status: 400 });
   if (publicationStatus && !(publicationStatuses as readonly string[]).includes(publicationStatus)) return NextResponse.json({ error: "Estado de publicação inválido." }, { status: 400 });
   if (publicationStatus === "published" && body.publishConfirmed !== true) return NextResponse.json({ error: "Confirme explicitamente a publicação deste perfil mínimo." }, { status: 400 });
   if (crefSourceUrl && !/^https:\/\//i.test(crefSourceUrl)) return NextResponse.json({ error: "A evidência do CREF precisa de uma URL HTTPS." }, { status: 400 });
+  if (photoUrl && !/^https:\/\//i.test(photoUrl)) return NextResponse.json({ error: "A foto precisa usar HTTPS." }, { status: 400 });
+  if (photoUrl && !photoAuthorized) return NextResponse.json({ error: "Confirme a autorização de uso da foto." }, { status: 400 });
   if (crefStatus === "active" && (!crefNumber || !crefSourceUrl)) return NextResponse.json({ error: "Para marcar CREF ativo, informe o número e a URL da fonte oficial consultada." }, { status: 400 });
   if (claimStatus === "claimed" && (!claimConfirmed || !notes)) return NextResponse.json({ error: "Para confirmar a reivindicação, registre a confirmação do próprio profissional e marque claimConfirmed como true." }, { status: 400 });
 
@@ -176,7 +177,7 @@ export async function PATCH(request: Request) {
   try {
     const now = new Date().toISOString();
     const updated = database.transaction(() => {
-      const current = database.prepare("SELECT * FROM directory_import_records WHERE id = ? AND city = ? AND neighborhood = ?").get(id, pilotLocation.city, pilotLocation.neighborhood) as Record<string, unknown> | undefined;
+      const current = database.prepare("SELECT * FROM directory_import_records WHERE id = ?").get(id) as Record<string, unknown> | undefined;
       if (!current) return null;
       const nextCref = crefStatus || String(current.cref_status);
       const nextNumber = crefNumber ?? String(current.cref_number || "");
@@ -186,7 +187,7 @@ export async function PATCH(request: Request) {
       const nextClaim = claimStatus || String(current.claim_status);
       if (nextClaim === "claimed" && nextIdentity !== "matched") return { error: "A identidade precisa estar marcada como correspondente antes de confirmar a reivindicação." } as const;
       const nextPublication = publicationStatus || String(current.publication_status);
-      if (publicationStatus === "published" && !canPublishImportedRecord({ crefStatus: nextCref, identityMatchStatus: nextIdentity })) return { error: "Só é possível publicar após CREF ativo e identidade correspondente." } as const;
+      if (publicationStatus === "published" && body.publishConfirmed !== true) return { error: "A publicação precisa ser confirmada pelo administrador." } as const;
       const nextPublishedAt = publicationStatus === "published" ? now : publicationStatus === "suspended" || publicationStatus === "unpublished" ? null : current.published_at;
       if (publicationStatus === "suspended" || publicationStatus === "unpublished") {
         database.prepare("UPDATE professional_profiles SET status = 'archived', updated_at = ? WHERE import_record_id = ?").run(now, id);
@@ -197,6 +198,8 @@ export async function PATCH(request: Request) {
         database.prepare("UPDATE professional_profiles SET claim_status = ? WHERE import_record_id = ?").run(nextClaim, id);
       }
       const checkedAt = crefStatus && crefStatus !== "not_checked" ? now : crefStatus ? null : current.cref_checked_at;
+      const nextPhotoUrl = photoUrl ?? String(current.photo_url || "");
+      const nextPhotoAuthorized = photoUrl === undefined ? Number(current.photo_authorized || 0) : photoAuthorized ? 1 : 0;
       if (crefStatus && crefStatus !== "not_checked") {
         database.prepare("INSERT INTO verification_evidence (import_record_id, status, cref_number, source_url, checked_at, notes) VALUES (?, ?, ?, ?, ?, ?)")
           .run(id, crefStatus, nextNumber, nextCrefUrl, now, notes ?? current.notes);
@@ -204,8 +207,8 @@ export async function PATCH(request: Request) {
       database.prepare(`
         UPDATE directory_import_records SET cref_number = ?, cref_status = ?, cref_checked_at = ?,
           cref_source_url = ?, identity_match_status = ?, claim_status = ?,
-          claim_confirmed_at = ?, publication_status = ?, published_at = ?, notes = ?, updated_at = ? WHERE id = ?
-      `).run(nextNumber, nextCref, checkedAt, nextCrefUrl, nextIdentity, nextClaim, claimStatus === "claimed" ? now : claimStatus ? null : current.claim_confirmed_at, nextPublication, nextPublishedAt, notes ?? current.notes, now, id);
+          claim_confirmed_at = ?, photo_url = ?, photo_authorized = ?, publication_status = ?, published_at = ?, notes = ?, updated_at = ? WHERE id = ?
+      `).run(nextNumber, nextCref, checkedAt, nextCrefUrl, nextIdentity, nextClaim, claimStatus === "claimed" ? now : claimStatus ? null : current.claim_confirmed_at, nextPhotoUrl, nextPhotoAuthorized, nextPublication, nextPublishedAt, notes ?? current.notes, now, id);
       const changes: string[] = [];
       if (crefStatus) changes.push(`CREF: ${crefStatus}`);
       if (identityStatus) changes.push(`identidade: ${identityStatus}`);
@@ -213,6 +216,7 @@ export async function PATCH(request: Request) {
       if (publicationStatus) changes.push(`publicação: ${publicationStatus}`);
       if (crefNumber !== undefined) changes.push("número CREF atualizado");
       if (crefSourceUrl !== undefined) changes.push("fonte CREF atualizada");
+      if (photoUrl !== undefined) changes.push("foto atualizada");
       if (notes !== undefined && !claimStatus) changes.push("notas atualizadas");
       database.prepare("INSERT INTO profile_audit_events (import_record_id, event_type, summary, actor, created_at) VALUES (?, 'review_updated', ?, 'admin', ?)").run(id, changes.join("; "), now);
       if (publicationStatus === "published") {
